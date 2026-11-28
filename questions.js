@@ -2,21 +2,70 @@ const topics=['Arithmetic','Fractions','Decimals','Percentages','Ratio & Proport
 const counts=[5,4,3,3,3,3,3,4,3,2,4,3];
 const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
-function question(t,adv){let a=r(3,12),b=r(2,9),c=r(2,8),d=r(2,6),n=r(12,99),k=r(0,3),q,ans,h,s,unit='',visual='';
-const put=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};
-switch(t){
-case 0: if(adv) {if(k%2)put('Calculate ('+n+' + '+a+') × '+b+' − '+c,n*b+a*b-c,'Use brackets first.', '('+n+' + '+a+') × '+b+' − '+c+' = '+(n*b+a*b-c));else put('Calculate '+a*b*c+' ÷ '+a+' × '+d,b*c*d,'Division and multiplication go left to right.',a*b*c+' ÷ '+a+' = '+b*c+'; multiply by '+d);}else if(k===0)put('Calculate '+n+' × '+a,n*a,'Split into tens and ones.',n+' × '+a+' = '+n*a);else if(k===1)put('Calculate '+n*a+' ÷ '+a,n,'Use inverse multiplication.',a+' × '+n+' = '+n*a);else if(k===2)put('Calculate '+(n*13)+' + '+(a*47),n*13+a*47,'Align place values.',n*13+' + '+a*47+' = '+(n*13+a*47));else put('Calculate '+(n*17)+' − '+(a*13),n*17-a*13,'Subtract by place value.',n*17+' − '+a*13+' = '+(n*17-a*13));break;
-case 1: if(adv)put('A tank is 3/4 full. After '+a+' litres are removed it is 1/2 full. Find its capacity.',4*a,'The difference is 1/4 of the tank.',a+' × 4 = '+4*a,'litres');else if(k%2)put('Calculate 1/'+a+' + 1/'+b,1/a+1/b,'Use a common denominator.', '('+b+' + '+a+')/'+(a*b));else put('Find '+(b-1)+'/'+b+' of '+a*b,a*(b-1),'Divide by denominator then multiply by numerator.',a*b+' ÷ '+b+' × '+(b-1)+' = '+a*(b-1));break;
-case 2: if(adv)put('Calculate '+(a*b/10).toFixed(1)+' ÷ '+(b/10).toFixed(1),a,'Multiply both numbers by 10.',a*b+' ÷ '+b+' = '+a);else if(k%2)put('Calculate '+(n/10).toFixed(1)+' + '+(a/100).toFixed(2),(n*10+a)/100,'Align decimal points.',(n*10+a)+' hundredths');else put('Calculate '+(n/10).toFixed(1)+' × '+b,n*b/10,'Multiply as integers then divide by 10.',n+' × '+b+' ÷ 10');break;
-case 3:{let p=[10,20,25,40,50,75][r(0,5)],v=a*20;if(adv)put('After a '+p+'% discount an item costs £'+v*(100-p)/100+'. Find the original price.',v,'Sale price is '+(100-p)+'% of original.','Divide by '+(100-p)+' and multiply by 100.','£');else put('Find '+p+'% of '+v,v*p/100,'Divide by 100 and multiply by the percentage.',v+' × '+p+' ÷ 100');break;}
-case 4:if(adv)put('Red and blue beads are in ratio '+a+':'+b+'. There are '+a*c+' red beads. How many beads altogether?',(a+b)*c,'Find the value of one ratio part.',a*c+' ÷ '+a+' = '+c+'; total parts '+(a+b));else put('Share £'+(a+b)*c+' in ratio '+a+':'+b+'. Find the first share.',a*c,'Add the ratio parts.',(a+b)*c+' ÷ '+(a+b)+' × '+a,'£');break;
-case 5:if(adv)put('Solve '+a+'x + '+b+' = '+(a-1)+'x + '+(b+c),c,'Subtract the smaller x term from both sides.','x + '+b+' = '+(b+c)+'; x = '+c);else put('Solve '+a+'x + '+b+' = '+(a*c+b),c,'Subtract the constant then divide.', '('+(a*c+b)+' − '+b+') ÷ '+a);break;
-case 6:if(adv)put('Find the lowest common multiple of '+a+' and '+b,a*b/gcd(a,b),'List multiples of both numbers.','LCM = product ÷ HCF = '+a*b/gcd(a,b));else if(k%2)put('Find the highest common factor of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','The largest common factor is '+gcd(a*c,b*c));else put('Find the next term: '+a+', '+(a+b)+', '+(a+2*b)+', '+(a+3*b),a+4*b,'Find the common difference.','Add '+b);break;
-case 7:if(adv){put('A rectangle '+(a+b)+' cm by '+(c+d)+' cm has a '+b+' cm by '+d+' cm corner removed. Find the remaining area.',(a+b)*(c+d)-b*d,'Subtract the missing rectangle.','Whole area minus missing area.','cm²');visual='<svg viewBox="0 0 240 130"><path d="M20 20H220V65H130V110H20Z" fill="#c7d2fe" stroke="#4338ca" stroke-width="2"/><path d="M130 65H220V110H130Z" fill="none" stroke="#64748b" stroke-dasharray="4"/><text x="80" y="15">'+(a+b)+' cm</text><text x="140" y="95">'+b+' × '+d+'</text></svg>';}else if(k===0)put('Find the missing angle in a triangle with angles '+a*5+'° and '+b*5+'°.',180-a*5-b*5,'Angles in a triangle sum to 180°.', '180 − '+a*5+' − '+b*5,'°');else if(k===1)put('Find the perimeter of a '+a+' cm by '+b+' cm rectangle.',2*(a+b),'Add all four sides.','2 × ('+a+' + '+b+')','cm');else if(k===2)put('Find the area of a triangle with base '+a*2+' cm and height '+b+' cm.',a*b,'Half base times height.',a*2+' × '+b+' ÷ 2','cm²');else put('Find the volume of a cuboid '+a+' × '+b+' × '+c+' cm.',a*b*c,'Multiply all three dimensions.',a+' × '+b+' × '+c,'cm³');break;
-case 8:if(adv)put('A car travels '+a*b+' km in '+b*15+' minutes. Find its average speed.',a*4,'Convert minutes to hours.','Distance ÷ time in hours.','km/h');else if(k%2)put('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'1 kg = 1000 g.','Multiply by 1000.','g');else put('Convert '+a+' hours '+b*5+' minutes to minutes.',a*60+b*5,'60 minutes in one hour.',a+' × 60 + '+b*5,'minutes');break;
-case 9:if(adv)put('Four numbers have mean '+(a+b)+'. Three are '+a+', '+(a+b)+', '+(a+2*b)+'. Find the fourth.',a+b,'Find the total of four numbers.','4 × mean minus sum of known numbers.');else if(k%2)put('Find the range of '+a+', '+(a+b)+', '+(a+b+c)+', '+(a+c),b+c,'Largest minus smallest.','Range = '+(b+c));else put('Find the mean of '+a+', '+(a+b)+', '+(a+2*b)+'.',a+b,'Add and divide by three.','Sum = '+3*(a+b)+'; divide by 3.');break;
-case 10:if(adv)put('A shop buys '+a+' boxes of '+b+' pens. It sells '+c+' pens and shares the rest equally among '+d+' pupils. How many whole pens can each receive?',Math.floor((a*b-c)/d),'Multiply first, subtract, then divide.','('+a+' × '+b+' − '+c+') ÷ '+d+'; round down.');else put('A ticket costs £'+a+'. Buy '+b+' tickets and pay £'+(a*b+c*10)+'. Find the change.',c*10,'Find the total cost first.',a*b+c*10+' − '+a*b,'£');break;
-case 11:if(adv)put('I think of a number, double it, add '+a+', then multiply by '+b+'. The result is '+(2*c+a)*b+'. Find my number.',c,'Reverse the operations in reverse order.','Divide by '+b+', subtract '+a+', divide by 2.');else if(k%2)put('Find the next number: '+a+', '+(2*a+1)+', '+(4*a+3)+', '+(8*a+7),16*a+15,'Double and add one.','2 × '+(8*a+7)+' + 1');else put('A bag contains '+a+' red and '+b+' blue counters. What is the probability of choosing red? Enter a fraction.',a/(a+b),'Favourable outcomes divided by total.',a+'/'+(a+b));break;
-}return {t,adv,q,ans,h,s,unit,visual};}
-function makeDaily(rate=.3){let out=[],seen=new Set();let slots=counts.flatMap((n,t)=>Array.from({length:n},(_,i)=>({t,adv:i===0})));slots[slots.findIndex(x=>x.t===9)].adv=false;slots[slots.findLastIndex(x=>x.t===11)].adv=true;let extra=Math.round(40*rate)-12;for(const x of slots){if(extra>0&&!x.adv){x.adv=true;extra--}}for(const x of slots){let q;do{q=question(x.t,x.adv)}while(seen.has(q.q));seen.add(q.q);out.push(q)}return out.sort(()=>Math.random()-.5);}
 function parseAnswer(raw,unit){let x=raw.trim().replace(/−/g,'-').replace(/,/g,'');if(unit==='£')x=x.replace(/^£\s*/,'');else if(unit)x=x.replace(new RegExp('\\s*'+unit.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$','i'),'');let m=x.match(/^(-?\d+)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+Math.sign(+m[1]||1)*m[2]/m[3];m=x.match(/^(-?\d+)\s*\/\s*(\d+)$/);if(m)return m[1]/m[2];return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x)?Number(x):NaN;}
+
+const blueprint=[
+[0,0,'multiply'],[0,0,'divide'],[0,1,'order'],[0,1,'negative'],[0,2,'remainder'],
+[1,0,'fractionOf'],[1,1,'fractionAdd'],[1,2,'fractionSubtract'],[1,2,'fractionReverse'],
+[2,0,'decimalAdd'],[2,1,'decimalMultiply'],[2,2,'decimalDivide'],
+[3,0,'percent'],[3,1,'increase'],[3,2,'reversePercent'],
+[4,0,'ratioShare'],[4,1,'unitPrice'],[4,2,'ratioChange'],
+[5,1,'equation'],[5,1,'substitute'],[5,2,'bothSides'],
+[6,1,'hcf'],[6,1,'lcm'],[6,2,'sequence'],
+[7,1,'triangleArea'],[7,1,'cuboid'],[7,2,'composite'],[7,2,'angles'],
+[8,0,'convert'],[8,1,'elapsed'],[8,2,'speed'],
+[9,1,'mean'],[9,2,'chart'],
+[10,1,'change'],[10,1,'multiCost'],[10,2,'capacity'],[10,2,'profit'],
+[11,1,'probability'],[11,2,'reverse'],[11,2,'logic']
+];
+function fixedQuestion(t,level,id){
+let a=r(4,15),b=r(3,9),c=r(2,7),d=r(2,6),n=r(24,98),q,ans,h,s,unit='',visual='';
+const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};
+const svg=(body)=>'<svg role="img" aria-label="Question diagram, not to scale" viewBox="0 0 320 200" style="width:100%;max-width:420px"><g font-size="14" fill="#172554">'+body+'</g></svg><small>Diagram not to scale</small>';
+const shape='fill="#c7d2fe" stroke="#4338ca" stroke-width="2"';
+const label=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';
+switch(id){
+case 'multiply':p('Calculate '+(n*3)+' × '+(a+10),n*3*(a+10),'Use partitioning.',n*3+' × '+(a+10));break;
+case 'divide':p('Calculate '+(n*a*3)+' ÷ '+(a*3),n,'Use long division.',n*a*3+' ÷ '+a*3);break;
+case 'order':p('Calculate '+n+' − ('+a+' + '+b+') × '+c,n-(a+b)*c,'Brackets, then multiplication.',n+' − '+(a+b)*c);break;
+case 'negative':p('The temperature is −'+a+'°C. It rises by '+b+'°C and falls by '+c+'°C. Find the final temperature.',-a+b-c,'Use a number line.','−'+a+' + '+b+' − '+c,'°C');break;
+case 'remainder':p('A coach seats '+(a+20)+' pupils. How many coaches are needed for '+((a+20)*b+c)+' pupils?',b+1,'Round up to carry everyone.','There are '+b+' full coaches and '+c+' pupils left.');break;
+case 'fractionOf':p('Find '+(b-1)+'/'+b+' of '+a*b*3,a*3*(b-1),'Divide then multiply.',a*b*3+' ÷ '+b+' × '+(b-1));break;
+case 'fractionAdd':p('Calculate 2/'+a+' + 1/'+b,2/a+1/b,'Find a common denominator.','('+2*b+' + '+a+')/'+(a*b));break;
+case 'fractionSubtract':p('Calculate 1 1/'+a+' − 2/'+b,1+1/a-2/b,'Convert the mixed number.','('+(a+1)*b+' − '+2*a+')/'+a*b);break;
+case 'fractionReverse':p('A tank is 5/6 full. After '+a*3+' litres are removed, it is 1/2 full. Find capacity.',a*9,'The difference is one third.','Multiply '+a*3+' by 3.','litres');break;
+case 'decimalAdd':p('Calculate '+(n/10).toFixed(1)+' − '+(a/100).toFixed(2),(n*10-a)/100,'Align decimal points.','Subtract '+a+' hundredths from '+n*10+' hundredths.');break;
+case 'decimalMultiply':p('Calculate '+(n/10).toFixed(1)+' × '+(b/10).toFixed(1),n*b/100,'Multiply integers, then divide by 100.',n+' × '+b+' ÷ 100');break;
+case 'decimalDivide':p('Calculate '+(a*b*c/100).toFixed(2)+' ÷ '+(b/10).toFixed(1),a*c/10,'Multiply both by 10.','Divide '+a*b*c+' by '+b+' then by 10.');break;
+case 'percent':p('Find 35% of '+a*20,a*7,'Find 10% and 5%.',a*20+' × 35 ÷ 100');break;
+case 'increase':p('Increase £'+a*20+' by 15%.',a*23,'Multiply by 1.15.',a*20+' × 1.15','£');break;
+case 'reversePercent':p('After a 25% discount, a jacket costs £'+a*15+'. Find the original price.',a*20,'The sale price is 75%.',a*15+' ÷ 0.75','£');break;
+case 'ratioShare':p('Share £'+(a+b)*c+' in the ratio '+a+':'+b+'. Find the smaller share.',Math.min(a,b)*c,'Find one part.','One part = '+c+'; multiply by the smaller ratio.','£');break;
+case 'unitPrice':p(b+' notebooks cost £'+b*c+'. How much do '+a+' cost?',a*c,'Find the cost of one.',b*c+' ÷ '+b+' × '+a,'£');break;
+case 'ratioChange':p('Red and blue counters are in ratio 2:3. There are '+5*a+' counters. Add '+a+' red counters. How many red counters are there now?',3*a,'Find original red count.','2 × '+a+' + '+a);break;
+case 'equation':p('Solve '+a+'x − '+b+' = '+(a*c-b),c,'Add the constant then divide.','x = '+a*c+' ÷ '+a);break;
+case 'substitute':p('If x = '+a+' and y = '+b+', find 2x² − 3y.',2*a*a-3*b,'Square x before multiplying.','2 × '+a*a+' − '+3*b);break;
+case 'bothSides':p('Solve '+a+'x + '+b+' = '+(a-2)+'x + '+(b+2*c),c,'Collect x terms.','2x = '+2*c);break;
+case 'hcf':p('Find the HCF of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','Largest common factor = '+gcd(a*c,b*c));break;
+case 'lcm':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples.','Product ÷ HCF');break;
+case 'sequence':p('Find the next term: '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c),a+4*b+6*c,'Look at the differences.','Differences increase by '+c+' each time.');break;
+case 'triangleArea':p('Find the area of the triangle.',a*b,'Half base × perpendicular height.',2*a+' × '+b+' ÷ 2','cm²');visual=svg('<path d="M30 155L120 25L280 155Z" '+shape+'/><path d="M120 25V155H132V143H120" fill="none" stroke="#172554" stroke-dasharray="4"/>'+label(140,180,2*a+' cm')+label(130,95,b+' cm'));break;
+case 'cuboid':p('Find the volume of the cuboid.',a*b*c,'Length × width × height.',a+' × '+b+' × '+c,'cm³');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+shape+'/>'+label(105,182,a+' cm')+label(3,120,b+' cm')+label(235,150,c+' cm'));break;
+case 'composite':p('Find the area of the L-shaped figure.',(a+b)*(c+d)-b*d,'Subtract the missing rectangle.','('+a+' + '+b+') × ('+c+' + '+d+') − '+b+' × '+d,'cm²');visual=svg('<path d="M45 35H270V95H160V165H45Z" '+shape+'/>'+label(125,25,(a+b)+' cm')+label(2,105,(c+d)+' cm')+label(80,185,a+' cm')+label(168,88,b+' cm')+label(166,140,d+' cm'));break;
+case 'angles':{let x=a*4+20,y=b*5+15;p('Find angle x.',180-x-y,'Triangle angles total 180°.', '180 − '+x+' − '+y,'°');visual=svg('<path d="M30 165L120 25L285 165Z" '+shape+'/>'+label(60,150,x+'°')+label(220,150,y+'°')+label(120,62,'x'));break;}
+case 'convert':p('Convert '+a+'.'+b+' litres to millilitres.',a*1000+b*100,'1 litre = 1000 ml.','Multiply by 1000.','ml');break;
+case 'elapsed':{let m=35+b*5;p('A train leaves at 09:45 and arrives at 11:'+String(m%60).padStart(2,'0')+'. Find the journey time in minutes.',75+m%60,'Count to 10:00, then 11:00.','15 + 60 + '+m%60,'minutes');break;}
+case 'speed':p('A cyclist travels '+a*b+' km in '+b*12+' minutes. Find average speed.',a*5,'Convert minutes to hours.','Distance ÷ time in hours.','km/h');break;
+case 'mean':p('The mean of four numbers is '+(a+b)+'. Three numbers are '+a+', '+(a+b)+', '+(a+b+c)+'. Find the fourth.',a+2*b-c,'Find the total of all four.','4 × '+(a+b)+' − sum of known numbers.');break;
+case 'chart':p('How many more books were read on Tuesday and Wednesday together than on Monday?',b+c,'Add the two bars and subtract Monday.','('+b+' + '+(a+c)+') − '+a);visual=svg([a,b,a+c].map((v,i)=>'<rect x="'+(40+i*90)+'" y="'+(150-v*5)+'" width="45" height="'+v*5+'" '+shape+'/>'+label(48+i*90,145-v*5,v)+label(40+i*90,175,['Mon','Tue','Wed'][i])).join(''));break;
+case 'change':p('Buy '+a+' items costing £'+(b+.75).toFixed(2)+' each. Pay £'+(a*(b+1)+10)+'. Find change.',a*.25+10,'Multiply price by quantity.','Payment minus total cost.','£');break;
+case 'multiCost':p('Buy '+a+' pens at '+b*10+'p each and '+c+' notebooks at £'+d+' each. Find total cost in pounds.',a*b/10+c*d,'Convert pence to pounds.','Pens plus notebooks.','£');break;
+case 'capacity':p('A box holds '+a*b+' sweets. '+c+' full boxes are shared among '+b+' children. Each child gives away '+d+' sweets. How many remain per child?',a*c-d,'Find each share first.',a*b*c+' ÷ '+b+' − '+d);break;
+case 'profit':p('A trader buys '+a+' toys for £'+b+' each and sells each for £'+(b+c)+'. What is total profit?',a*c,'Profit per toy × quantity.',c+' × '+a,'£');break;
+case 'probability':p('A bag contains '+a+' red, '+b+' blue and '+c+' green counters. Find the probability of not choosing red.',(b+c)/(a+b+c),'Count blue and green.','('+b+' + '+c+')/'+(a+b+c));break;
+case 'reverse':p('I triple a number, subtract '+b+', then double the result to get '+2*(3*a-b)+'. Find the number.',a,'Reverse the operations.','Divide by 2, add '+b+', divide by 3.');break;
+case 'logic':p('Three consecutive whole numbers have sum '+3*a+'. Find the largest.',a+1,'The middle number is the mean.','Divide by 3 then add 1.');break;
+}return {t,adv:level===2,level,id,q,ans,h,s,unit,visual};
+}
+function makeDaily(){return blueprint.map(x=>fixedQuestion(...x));}
+function question(t,adv){let pool=blueprint.filter(x=>x[0]===t&& (x[1]===2)===adv);if(!pool.length)pool=blueprint.filter(x=>x[0]===t);return fixedQuestion(...pool[r(0,pool.length-1)]);}
