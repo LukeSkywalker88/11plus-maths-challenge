@@ -40,7 +40,7 @@ case 'decimalDivide':p('Calculate '+(a*b*c/100).toFixed(2)+' ÷ '+(b/10).toFixed
 case 'percent':p('Find 35% of '+a*20,a*7,'Find 10% and 5%.',a*20+' × 35 ÷ 100');break;
 case 'increase':p('Increase £'+a*20+' by 15%.',a*23,'Multiply by 1.15.',a*20+' × 1.15','£');break;
 case 'reversePercent':p('After a 25% discount, a jacket costs £'+a*15+'. Find the original price.',a*20,'The sale price is 75%.',a*15+' ÷ 0.75','£');break;
-case 'ratioShare':p('Share £'+(a+b)*c+' in the ratio '+a+':'+b+'. Find the smaller share.',Math.min(a,b)*c,'Find one part.','One part = '+c+'; multiply by the smaller ratio.','£');break;
+case 'ratioShare':p('Share £'+(a+b)*c+' in the ratio '+a+':'+b+'. Find the value of the smaller share (either share if equal).',Math.min(a,b)*c,'Find one part.','One part = '+c+'; multiply by the smaller ratio.','£');break;
 case 'unitPrice':p(b+' notebooks cost £'+b*c+'. How much do '+a+' cost?',a*c,'Find the cost of one.',b*c+' ÷ '+b+' × '+a,'£');break;
 case 'ratioChange':p('Red and blue counters are in ratio 2:3. There are '+5*a+' counters. Add '+a+' red counters. How many red counters are there now?',3*a,'Find original red count.','2 × '+a+' + '+a);break;
 case 'equation':p('Solve '+a+'x − '+b+' = '+(a*c-b),c,'Add the constant then divide.','x = '+a*c+' ÷ '+a);break;
@@ -78,7 +78,7 @@ case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math
 case 'inverse':p('Find the missing number: ? × '+a+' − '+b+' = '+(a*c-b),c,'Add then divide.','('+ (a*c-b)+' + '+b+') ÷ '+a);break;
 case 'multiplyFraction':p('Calculate 2/'+a+' × 3/'+b,6/(a*b),'Multiply numerators and denominators.','6/'+(a*b));break;
 case 'divideFraction':p('Calculate 3/'+a+' ÷ 2/'+b,3*b/(2*a),'Multiply by the reciprocal.','3/'+a+' × '+b+'/2');break;
-case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',Math.round((a+b/10+c/100)*10)/10,'Look at the hundredths digit.','Round the tenths digit.');break;
+case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',(a*10+b+(c>=5?1:0))/10,'Look at the hundredths digit.','Round the tenths digit.');break;
 case 'missingDecimal':p('Find the missing number: ? × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Multiply both values by 10 before dividing.');break;
 case 'decrease':p('Reduce £'+a*40+' by 35%.',a*26,'65% remains.','Multiply by 0.65.','£');break;
 case 'percentChange':p('A price rises from £'+a*10+' to £'+a*13+'. Find the percentage increase.',30,'Divide increase by original.','3 ÷ 10 × 100','%');break;
@@ -93,7 +93,7 @@ case 'reverseVolume':p('Find the missing height of the cuboid.',c,'Volume divide
 case 'trapezium':p('Find the area of the trapezium.',(2*a+2*b)*c/2,'Average parallel sides × height.','('+2*a+' + '+2*b+') × '+c+' ÷ 2','cm²');visual=svg('<path d="M80 30H220L280 160H30Z" '+sh+'/><path d="M140 30V160" stroke="#172554" stroke-dasharray="5"/>'+l(125,20,2*a+' cm')+l(125,185,2*b+' cm')+l(150,95,c+' cm'));break;
 case 'surface':p('Find the total surface area of a cuboid measuring '+a+' × '+b+' × '+c+' cm.',2*(a*b+a*c+b*c),'Add the three pairs of faces.','2 × ('+a*b+' + '+a*c+' + '+b*c+')','cm²');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+sh+'/>'+l(95,185,a+' cm')+l(235,150,b+' cm')+l(3,115,c+' cm'));break;
 case 'straightAngle':p('Find angle x.',180-a*5-b*5,'Angles on a straight line total 180°.', '180 − '+a*5+' − '+b*5,'°');visual=svg('<path d="M20 160H300M160 160L85 35M160 160L235 35" fill="none" stroke="#4338ca" stroke-width="3"/>'+l(65,145,a*5+'°')+l(155,100,'x')+l(225,145,b*5+'°'));break;
-case 'shaded':p('Find the shaded area.',(a+5)*(b+5)-a*b,'Subtract the inner rectangle.','Outer area minus inner area.','cm²');visual=svg('<rect x="35" y="25" width="250" height="150" '+sh+'/><rect x="85" y="65" width="150" height="70" fill="white" stroke="#4338ca"/>'+l(130,17,(a+5)+' cm')+l(285,100,(b+5)+' cm')+l(130,60,a+' cm')+l(130,105,b+' cm high'));break;
+case 'shaded':p('Find the shaded area.',(a+5)*(b+5)-a*b,'Subtract the inner rectangle.','Outer area minus inner area.','cm²');visual=svg('<rect x="35" y="25" width="250" height="150" '+sh+'/><rect x="85" y="65" width="150" height="70" fill="white" stroke="#4338ca"/>'+l(130,17,(a+5)+' cm')+l(287,100,(b+5)+' cm')+l(130,60,a+' cm')+l(130,105,b+' cm high'));break;
 case 'mass':p('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'Multiply by 1000.','1 kg = 1000 g.','g');break;
 case 'distance':p('A car travels at '+a*10+' km/h for '+b*6+' minutes. Find the distance.',a*b,'Convert minutes to hours.','Speed × time in hours.','km');break;
 case 'range':p('Find the range: '+a+', '+(a+b)+', '+(a+c)+', '+(a+b+c),b+c,'Largest minus smallest.','Subtract '+a+' from '+(a+b+c));break;
