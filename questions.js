@@ -104,4 +104,4 @@ case 'odd':p('Three consecutive odd numbers have middle number '+(2*a+1)+'. Find
 case 'handshakes':p(a+' people each shake hands with every other person once. How many handshakes?',a*(a-1)/2,'Each pair is counted twice.','n × (n − 1) ÷ 2');break;
 }return {t,level,adv:level===2,id,q,ans,h,s,unit,visual};}
 function makeDaily(){const used=new Set();return blueprint.map(slot=>{const pool=[...blueprint,...variants].filter(x=>x[0]===slot[0]&&x[1]===slot[1]&&!used.has(x[2]));const pick=pool[r(0,pool.length-1)];used.add(pick[2]);return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);});}
-function question(t,adv){const pool=[...blueprint,...variants].filter(x=>x[0]===t&&(x[1]===2)===adv);const pick=pool[r(0,pool.length-1)];return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);}
+function question(t,adv){let pool=[...blueprint,...variants].filter(x=>x[0]===t&&(x[1]===2)===!!adv);if(!pool.length)pool=[...blueprint,...variants].filter(x=>x[0]===t);if(!pool.length)pool=blueprint;const pick=pool[r(0,pool.length-1)];return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);}
