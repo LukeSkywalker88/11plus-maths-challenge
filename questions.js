@@ -69,3 +69,39 @@ case 'logic':p('Three consecutive whole numbers have sum '+3*a+'. Find the large
 }
 function makeDaily(){return blueprint.map(x=>fixedQuestion(...x));}
 function question(t,adv){let pool=blueprint.filter(x=>x[0]===t&& (x[1]===2)===adv);if(!pool.length)pool=blueprint.filter(x=>x[0]===t);return fixedQuestion(...pool[r(0,pool.length-1)]);}
+
+
+const variants=[
+[0,1,'round'],[0,2,'inverse'],[1,1,'multiplyFraction'],[1,2,'divideFraction'],[2,1,'roundDecimal'],[2,2,'missingDecimal'],[3,1,'decrease'],[3,2,'percentChange'],[4,1,'recipe'],[4,2,'ratioDifference'],[5,1,'expression'],[5,2,'equationFraction'],[6,1,'square'],[6,2,'divisibility'],[7,1,'rectangle'],[7,1,'reverseVolume'],[7,2,'trapezium'],[7,2,'surface'],[7,2,'straightAngle'],[7,2,'shaded'],[8,1,'mass'],[8,2,'distance'],[9,1,'range'],[9,2,'missingMean'],[10,1,'tickets'],[10,2,'discountCost'],[11,1,'odd'],[11,2,'handshakes']];
+function variant(t,level,id){let a=r(4,15),b=r(3,9),c=r(2,7),q,ans,h,s,unit='',visual='';const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};const svg=body=>'<svg role="img" aria-label="Diagram not to scale" viewBox="0 0 320 200" style="max-width:420px;width:100%"><g fill="#172554" font-size="14">'+body+'</g></svg><small>Diagram not to scale</small>';const l=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';const sh='fill="#c7d2fe" stroke="#4338ca" stroke-width="2"';switch(id){
+case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math.round(n/100)*100,'Look at the tens digit.','Round to the nearest hundred.');break;}
+case 'inverse':p('Find the missing number: ? × '+a+' − '+b+' = '+(a*c-b),c,'Add then divide.','('+ (a*c-b)+' + '+b+') ÷ '+a);break;
+case 'multiplyFraction':p('Calculate 2/'+a+' × 3/'+b,6/(a*b),'Multiply numerators and denominators.','6/'+(a*b));break;
+case 'divideFraction':p('Calculate 3/'+a+' ÷ 2/'+b,3*b/(2*a),'Multiply by the reciprocal.','3/'+a+' × '+b+'/2');break;
+case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',Math.round((a+b/10+c/100)*10)/10,'Look at the hundredths digit.','Round the tenths digit.');break;
+case 'missingDecimal':p('Find the missing number: ? × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Multiply both values by 10 before dividing.');break;
+case 'decrease':p('Reduce £'+a*40+' by 35%.',a*26,'65% remains.','Multiply by 0.65.','£');break;
+case 'percentChange':p('A price rises from £'+a*10+' to £'+a*13+'. Find the percentage increase.',30,'Divide increase by original.','3 ÷ 10 × 100','%');break;
+case 'recipe':p('A recipe for '+b+' people uses '+b*a*10+' g flour. How much for '+c+' people?',a*c*10,'Find one serving.','Divide by '+b+' then multiply by '+c,'g');break;
+case 'ratioDifference':p('Two amounts are in ratio 3:5 and differ by £'+2*a+'. Find the larger amount.',5*a,'Two parts equal the difference.','One part = '+a+'; multiply by 5.','£');break;
+case 'expression':p('If x = '+a+', evaluate 3(x + '+b+').',3*(a+b),'Brackets first.','3 × '+(a+b));break;
+case 'equationFraction':p('Solve x/'+b+' + '+c+' = '+(a+c),a*b,'Subtract then multiply.','x/'+b+' = '+a);break;
+case 'square':p('Find the square root of '+a*a+'.',a,'Find the number multiplied by itself.',a+' × '+a);break;
+case 'divisibility':p('Find the smallest multiple of '+b+' greater than '+(a*b+c)+'.',(Math.floor((a*b+c)/b)+1)*b,'Find the next multiple.','Divide, round down, add one, multiply.');break;
+case 'rectangle':p('Find the missing width of the rectangle.',b,'Area divided by length.',a*b+' ÷ '+a,'cm');visual=svg('<rect x="45" y="35" width="220" height="120" '+sh+'/>'+l(125,25,a+' cm')+l(110,100,a*b+' cm²')+l(275,100,'?'));break;
+case 'reverseVolume':p('Find the missing height of the cuboid.',c,'Volume divided by base area.',a*b*c+' ÷ ('+a+' × '+b+')','cm');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+sh+'/>'+l(95,185,a+' cm')+l(235,150,b+' cm')+l(15,115,'?')+l(70,120,a*b*c+' cm³'));break;
+case 'trapezium':p('Find the area of the trapezium.',(2*a+2*b)*c/2,'Average parallel sides × height.','('+2*a+' + '+2*b+') × '+c+' ÷ 2','cm²');visual=svg('<path d="M80 30H220L280 160H30Z" '+sh+'/><path d="M140 30V160" stroke="#172554" stroke-dasharray="5"/>'+l(125,20,2*a+' cm')+l(125,185,2*b+' cm')+l(150,95,c+' cm'));break;
+case 'surface':p('Find the total surface area of a cuboid measuring '+a+' × '+b+' × '+c+' cm.',2*(a*b+a*c+b*c),'Add the three pairs of faces.','2 × ('+a*b+' + '+a*c+' + '+b*c+')','cm²');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+sh+'/>'+l(95,185,a+' cm')+l(235,150,b+' cm')+l(3,115,c+' cm'));break;
+case 'straightAngle':p('Find angle x.',180-a*5-b*5,'Angles on a straight line total 180°.', '180 − '+a*5+' − '+b*5,'°');visual=svg('<path d="M20 160H300M160 160L85 35M160 160L235 35" fill="none" stroke="#4338ca" stroke-width="3"/>'+l(65,145,a*5+'°')+l(155,100,'x')+l(225,145,b*5+'°'));break;
+case 'shaded':p('Find the shaded area.',(a+5)*(b+5)-a*b,'Subtract the inner rectangle.','Outer area minus inner area.','cm²');visual=svg('<rect x="35" y="25" width="250" height="150" '+sh+'/><rect x="85" y="65" width="150" height="70" fill="white" stroke="#4338ca"/>'+l(130,17,(a+5)+' cm')+l(285,100,(b+5)+' cm')+l(130,60,a+' cm')+l(130,105,b+' cm high'));break;
+case 'mass':p('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'Multiply by 1000.','1 kg = 1000 g.','g');break;
+case 'distance':p('A car travels at '+a*10+' km/h for '+b*6+' minutes. Find the distance.',a*b,'Convert minutes to hours.','Speed × time in hours.','km');break;
+case 'range':p('Find the range: '+a+', '+(a+b)+', '+(a+c)+', '+(a+b+c),b+c,'Largest minus smallest.','Subtract '+a+' from '+(a+b+c));break;
+case 'missingMean':p('Five numbers have mean '+a+'. Four numbers are '+(a-1)+', '+a+', '+(a+1)+', '+(a+2)+'. Find the fifth.',a-2,'Total is five times the mean.','Subtract the four known numbers.');break;
+case 'tickets':p('Adult tickets cost £'+a+' and child tickets £'+b+'. Find the cost for '+c+' adults and '+(c+1)+' children.',a*c+b*(c+1),'Calculate each group separately.','Add both totals.','£');break;
+case 'discountCost':p('Buy '+b+' items priced £'+a*4+' each with a 25% discount. Find total cost.',a*3*b,'Pay 75% of total.','Multiply quantity by price and 0.75.','£');break;
+case 'odd':p('Three consecutive odd numbers have middle number '+(2*a+1)+'. Find their sum.',3*(2*a+1),'The other two differ by 2.','Three times the middle number.');break;
+case 'handshakes':p(a+' people each shake hands with every other person once. How many handshakes?',a*(a-1)/2,'Each pair is counted twice.','n × (n − 1) ÷ 2');break;
+}return {t,level,adv:level===2,id,q,ans,h,s,unit,visual};}
+function makeDaily(){const used=new Set();return blueprint.map(slot=>{const pool=[...blueprint,...variants].filter(x=>x[0]===slot[0]&&x[1]===slot[1]&&!used.has(x[2]));const pick=pool[r(0,pool.length-1)];used.add(pick[2]);return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);});}
+function question(t,adv){const pool=[...blueprint,...variants].filter(x=>x[0]===t&&(x[1]===2)===adv);const pick=pool[r(0,pool.length-1)];return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);}
