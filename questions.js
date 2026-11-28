@@ -15,7 +15,7 @@ const blueprint=[
 [7,1,'triangleArea'],[7,1,'cuboid'],[7,2,'composite'],[7,2,'angles'],
 [8,0,'convert'],[8,1,'elapsed'],[8,2,'speed'],
 [9,1,'mean'],[9,2,'chart'],
-[10,1,'change'],[10,1,'multiCost'],[10,2,'capacity'],[10,2,'profit'],
+[10,0,'change'],[10,1,'multiCost'],[10,2,'capacity'],[10,2,'profit'],
 [11,1,'probability'],[11,2,'reverse'],[11,2,'logic']
 ];
 function fixedQuestion(t,level,id){
