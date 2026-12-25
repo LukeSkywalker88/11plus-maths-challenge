@@ -1,4 +1,4 @@
-# Maths Quest 1.6.0
+# Maths Quest 1.7.0
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -27,6 +27,7 @@ Run the following from this folder with Node.js 22 or newer.
     node tests/progress.cjs
     node tests/targeted.cjs
     node tests/variation.cjs
+    node tests/speed.cjs
 
 The tests cover the template bank and five level mixes, independent calculations for eight multi-step types, and simulated saved progress and scoring. They do not certify examination equivalence or verify an individual device.
 
@@ -38,10 +39,24 @@ The default set alternates guided Lighter and independent Harder paper questions
 
 ## Worked solutions
 
-Show solution closes an unmarked question immediately for 0/2, including during a retry. It is recorded as Solution viewed and counts towards weak skills. View solution after marking leaves points unchanged. The end screen lists every worked solution. Progress → Full set uses stored daily questions and saves worked examples for other sets completed from 1.5.1 onwards. If local storage fills, older non-daily solution copies may expire to preserve scores and current work.
+Show solution closes an unmarked question immediately for 0/2, including during a retry. It is recorded as Solution viewed and counts towards weak skills. View solution after marking leaves points unchanged. The end screen lists every worked solution. Progress → Full set uses stored daily questions and saves worked examples for other sets completed from 1.5.1 onwards. Completed sets are archived in batches of 30 in IndexedDB on the same device. Current work stays in localStorage. Clearing site data removes both. Use the progress export for a backup.
 
 ## Changing the question
 
 For 38 skills, vary() binds a generator to an existing skill ID. A cycle combines three settings with three unknowns. Each group of three changes both setting and question, then a classic example follows. The saved rotation advances only for questions chosen for a set. Parent previews use a separate rotation. Daily Quest, Practice, Review and Revision share the learner’s rotation and retain the original scoring and skill history.
 
 On the first launch after upgrading, today’s untouched daily set and untouched Practice and Revision sets regenerate on opening. Sets with a draft, working, an attempt, a result or saved progress keep their questions. New sets have a generator marker so reopening does not generate another set.
+
+## Speed & graphs
+
+Open Revision → Speed & graphs. Each block of five practises a formula, a rate, two distance–time graphs and a journey problem. The group uses 12 new skills plus the existing catching-up skill and Paper 38. Missed or slower skills can return with fresh numbers. A new mixed Weak spots set also includes a graph. Daily Quest keeps its existing blueprint.
+
+Graph coordinates and axis scales are stored with the question. Orange guides appear in worked solutions. Distance from a fixed point can decrease, whereas total distance travelled cannot. Individual speed skills appear in the results breakdown. No photos or handwriting are included.
+
+## Paper 36–40
+
+Open Revision → Paper 36–40 for digit arrangements, digit frequency, journey times, matching prices and shared work. The first mixed set starts with the sample values. Later sets vary the problems.
+
+## Long-run checks
+
+Run node tests/stress.cjs 1607 and repeat with a different numeric seed. Run node tests/storage.cjs for a simulated year of daily and revision records, archive recovery and missing batches. Run node tests/speed.cjs to verify graph answers and units.

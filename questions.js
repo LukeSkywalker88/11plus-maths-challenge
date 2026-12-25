@@ -2,7 +2,7 @@ const topics=['Arithmetic','Fractions','Decimals','Percentages','Ratio & Proport
 const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 function parseAnswer(raw,unit){let x=raw.trim().replace(/−/g,'-').replace(/,/g,'');if(unit==='£')x=x.replace(/^£\s*/,'');else if(unit)x=x.replace(new RegExp('\\s*'+unit.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$','i'),'');let m=x.match(/^(-?\d+)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+Math.sign(+m[1]||1)*m[2]/m[3];m=x.match(/^(-?\d+)\s*\/\s*(\d+)$/);if(m)return m[1]/m[2];return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x)?Number(x):NaN;}
-function questionKey(q){const s=q.q.trim().replace(/\s+/g,' ')+'|'+(q.visual||'').trim();let a=2166136261,b=2246822519;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
+function questionKey(q){const s=q.q.trim().replace(/\s+/g,' ')+'|'+(q.visual||'').trim()+(q.plot?JSON.stringify(q.plot):'');let a=2166136261,b=2246822519;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
 // Each template keeps its ID so historical results can still be grouped by skill.
 const bank = [], byId = new Map();
 const item = (q,ans,h,s,unit='',visual='',distractors=[]) => ({q,ans,h,s,unit,visual,distractors});
@@ -316,6 +316,11 @@ function answerText(v,q){
 function markValue(q,value){
   if(q.correct)return value===q.correct?1:value?0:NaN;
   let raw=String(value).trim();
+  if(q.id==='focus-team40'){
+    const hm=raw.match(/^(\d+)\s*(?:h(?:ours?)?|:)\s*([0-5]?\d)\s*(?:m(?:in(?:utes?)?)?)?$/i);
+    if(hm)return 60*Number(hm[1])+Number(hm[2]);
+  }
+  if(q.id==='focus-prices39'&&/^£\d+(?:\.\d{1,2})?$/.test(raw))return Math.round(100*Number(raw.slice(1)));
   if(q.id==='focus-prime')return readProduct(raw);
   if(q.id==='connections'&&!/^\d{1,2}:?[0-5]\d$/.test(raw))return NaN;
   if(q.id==='connections')raw=raw.replace(/^(\d\d?):([0-5]\d)$/,'$1$2');
@@ -667,9 +672,14 @@ function revisionItem(spec,light,used,seen,rotation={}){
  return best;
 }
 function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotation={}){
- const specs=group==='mixed'?drills:drills.filter(b=>b.id===group);
+ const specs=group==='paper'?paperIds.map(id=>byId.get('focus-'+id)):group==='speed'?speedMix(n,weights,rotation):group==='mixed'?drills:drills.filter(b=>b.id===group);
  if(!specs.length||![5,10,15,20].includes(n))throw Error('Invalid practice selection');
  const used=new Set(),pool=shuffle(specs).sort((a,b)=>(weights[b.id]||0)-(weights[a.id]||0));
+ if(group==='speed'||group==='paper')pool.splice(0,pool.length,...specs);
+ if(group==='mixed'){
+   const graph=pool.findIndex(s=>speedSkills.graph.includes(s.id));
+   if(graph>=4)pool.splice(2,0,pool.splice(graph,1)[0]);
+ }
  let turn=0;
  const qs=seq(n,i=>{
    if(group==='mixed'&&i%5===4&&daily.length){
@@ -677,11 +687,17 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
      const q=revisionItem(spec,false,used,seen,rotation);if(q)return q;
    }
    const light=tier==='lighter'||tier==='mixed'&&turn%2===0;
-   const q=revisionItem(pool[turn++%pool.length],light,used,seen,rotation);
+   let spec=pool[turn++%pool.length];
+   if(group==='paper'&&i<5&&!rotation?.paperSeen){
+     const original=spec;
+     spec={...original,make:()=>original.make(light,true)};
+   }
+   const q=revisionItem(spec,light,used,seen,rotation);
    if(!q)throw Error('Please try this set again');
    return q;
  });
- for(let q of shuffle(qs.filter(q=>!q.choices&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices).length)))withChoices(q);
+ if(group==='paper'&&rotation)rotation.paperSeen=true;
+ for(let q of shuffle(qs.filter(q=>!q.choices&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices).length)))withChoices(q);
  for(let q of qs)delete q.distractors;
  return qs;
 }
@@ -696,6 +712,10 @@ function vary(ids,make){
  }
 }
 function varied(spec,rotation,light=false){
+ if(rotation&&spec.id==='focus-speedRule'){
+   const state=rotation[spec.id]??={turn:r(0,2)};
+   return build({...spec,make:()=>spec.make(light,state.turn%3)});
+ }
  const make=families.get(spec.id);
  const original=()=>build({...spec,make:()=>spec.make(light)});
  if(!rotation||!make)return original();
@@ -934,3 +954,221 @@ vary('v13-weightedMean',(f,i)=>{
   [`The overall mean is ${avg}. The second mean is ${n}. Find the first mean.`,m,`Subtract ${b*n} from ${avg*(a+b)}. Divide the remainder by ${a}.`]
  ],f,'Multiply a mean by its group size to find the total.');
 });
+
+// Speed practice. Keep coordinates, not rendered SVG, in saved sessions.
+const speedSkills={formula:[],graph:[],rates:[],journey:['focus-chase']};
+function speedDrill(kind,key,name,guide,make){
+ drill(8,key,name,make);
+ starters[key]=guide;
+ speedSkills[kind].push('focus-'+key);
+}
+function speedMix(n,weights,rotation){
+ const order=['formula','rates','graph','graph','journey'];
+ const queues={};
+ return seq(n,i=>{
+   const kind=order[i%5],ids=speedSkills[kind];
+   if(!queues[kind]?.length){
+     queues[kind]=shuffle(ids).sort((a,b)=>(weights[b]||0)-(weights[a]||0));
+     const last=rotation?.['last-'+kind];
+     if(ids.length>1&&queues[kind][0]===last)queues[kind].push(queues[kind].shift());
+   }
+   const id=queues[kind].shift();
+   if(rotation)rotation['last-'+kind]=id;
+   return byId.get(id);
+ });
+}
+const rules=['Speed = distance ÷ time','Distance = speed × time','Time = distance ÷ speed'];
+speedDrill('formula','speedRule','Choose the formula','Which quantity is missing? Think about the unit of the answer.',(light,j=r(0,2))=>{
+ const [subject,verb]=choose([['A train','travels'],['A runner','runs'],['A boat','moves'],['A dog','runs'],['A drone','flies']]);
+ const speed=subject==='A runner'?r(3,8):r(3,15),time=r(4,32),distance=speed*time;
+ const givens=[`${distance} m in ${time} seconds`,`at ${speed} m/s for ${time} seconds`,`${distance} m at ${speed} m/s`];
+ const ask=['How fast does it go?','How far does it go?','How long does it take?'][j];
+ const calc=[`${distance} ÷ ${time} = ${speed} m/s`,`${speed} × ${time} = ${distance} m`,`${distance} ÷ ${speed} = ${time} s`][j];
+ const why=['Find how many metres in one second.','Each second adds another equal distance.','Count how many one-second distances fit into the trip.'][j];
+ const [a,b]=[[distance,time],[speed,time],[distance,speed]][j];
+ const options=[a+' ÷ '+b,a+' × '+b,b+' ÷ '+a,a+' + '+b];
+ if(a===b)return null;
+ const words=['Distance ÷ time','Speed × time','Distance ÷ speed','Time ÷ distance'];
+ return wordChoice(item(subject+' '+verb+' '+givens[j]+'. '+ask+' Choose the correct calculation.',1,why,rules[j]+'. '+calc+'.'),light?words[j]:options[j===1?1:0],light?words:options);
+});
+speedDrill('rates','speedUnits','Speed, distance and time','Write down the units before you choose a formula.',light=>{
+ const hr=choose([true,false]),v=hr?6*r(3,20):r(2,15),t=hr?10*r(1,14):r(1,4)*30,d=hr?v*t/60:v*t;
+ const name=hr?choose(['A ferry','A train','A coach']):choose(['A drone','A skater','A robot']),u=hr?'km':'m',speed=hr?'km/h':'m/s';
+ const j=r(0,2),time=light?(hr?t+' min':t+' seconds'):hr?t+' minutes':t/60+' minutes';
+ const convert=hr?`Use ${t}/60 of an hour.`:`Use ${t} seconds.`;
+ const q=story(name+' travels at a steady speed.',[
+  [`It covers ${d} ${u} in ${time}. Find its speed.`,v,`${convert} ${d} ÷ ${t}${hr?' × 60':''} = ${v} ${speed}.`,speed],
+  [`How far does it go in ${time} at ${v} ${speed}?`,d,`${convert} ${v} × ${t}${hr?' ÷ 60':''} = ${d} ${u}.`,u],
+  [`At ${v} ${speed}, how many minutes does it take to travel ${d} ${u}?`,t/ (hr?1:60),`${d} ÷ ${v} gives ${hr?'hours. Multiply by 60':'seconds. Divide by 60'} for minutes.`,'minutes']
+ ],j,rules[j]+'. Match the units of time.');
+ if(light)q.guide=rules[j];else delete q.guide;
+ return q;
+});
+speedDrill('rates','everydayRates','Reading, filling and growing','A rate tells you how much happens in one unit of time.',light=>{
+ const j=r(0,3),v=j===3?3*r(1,4):r(2,9),t=r(2,12);
+ if(j===0){
+  const pages=r(2,6),words=30*t,mins=pages*(light?2:2.5);
+  return item(`Each page has ${words} words. Mia reads ${pages} pages in ${mins} minutes. What is her reading rate?`,words*pages/mins,'Count all the words first.',`${pages} × ${words} = ${words*pages} words. Divide by ${mins} minutes.`,'words/min');
+ }
+ if(j===1)return item(`A tap fills a ${v*t} litre tank in ${t} minutes. How many litres flow in each ${light?'minute':'30 seconds'}?`,light?v:v/2,'Find the amount per minute.',`${v*t} ÷ ${t} = ${v} litres per minute.`+(light?'':' Halve this for half a minute.'),'litres');
+ if(j===2)return item(`A shoot grows ${v} mm each day. How many days to grow ${v*t/10} cm?`,t,'Change centimetres to millimetres first.',`${v*t/10} × 10 = ${v*t} mm. Time = growth ÷ rate = ${v*t} ÷ ${v}.`,'days');
+ return item(`A loading bar grows ${v*t} cm in ${t/2} minutes. How fast does it grow in ${light?'cm/min':'mm/s'}?`,light?v*2:v/3,'Distance ÷ time. Match both units.',light?`${v*t} ÷ ${t/2}.`:`${v*t*10} mm ÷ ${t*30} seconds.`,light?'cm/min':'mm/s');
+});
+speedDrill('journey','splitTrip','Journeys in stages','Make a row for each stage. Write its distance, speed and time.',light=>{
+ const t=r(8,34),u=r(5,25),v=r(2,6),w=r(2,5),k=r(2,8);
+ if(!light&&r(0,1))return item(`A triathlon has a ${2*t} m swim at 2 m/s, a ${10*u} m ride at 10 m/s and a ${5*k*10} m run at 5 m/s. Ignore changeovers. Find the total time.`,t+u+k*10,'Find each time separately.',`Time = distance ÷ speed. Swim ${t} s, ride ${u} s, run ${10*k} s. Add the times.`,'seconds');
+ if(r(0,1))return item(`A runner covers ${2*v*t} m in ${t} seconds, then ${v*u} m at half the first speed. Find the total time.`,t+u,'Find the first speed and halve it.',`${2*v*t} ÷ ${t} = ${2*v} m/s. At ${v} m/s the next stage takes ${v*u} ÷ ${v} = ${u} s. Add ${t} s.`,'seconds');
+ const up=t+u,down=Math.min(u,Math.floor((up*v-1)/w));
+ return item(`A balloon rises from the ground at ${v} m/s for ${up} s, then descends at ${w} m/s for ${down} s. How high is it now?`,v*up-w*down,'Height gained minus height lost.',`Up ${v} × ${up} = ${v*up} m. Down ${w} × ${down} = ${w*down} m. Subtract.`,'m');
+});
+speedDrill('journey','movingPath','Moving paths and race gaps','Decide whether the speeds help each other or make a gap.',light=>{
+ const v=r(2,8),w=r(1,7),t=r(3,25);
+ if(r(0,1))return item(`Two runners start together and run in the same direction at ${v+w/2} m/s and ${v} m/s. How far apart are they after ${t} seconds?`,w*t/2,'Find how much the gap grows each second.',`Subtract speeds to get ${w/2} m/s. Multiply by ${t}.`,'m');
+ const belt=w/10,walk=v/5,d=(w+2*v)*t/10;
+ return item(`A walkway moves at ${belt} m/s. Lee walks at ${walk} m/s relative to the belt, in the same direction. ${light?'How far does Lee move in '+t+' s?':'How long to travel '+d+' m?'}`,light?d:t,'Add the speeds to get speed relative to the ground.',`Ground speed = ${(w+2*v)/10} m/s. ${light?'Multiply by '+t+' seconds.':'Divide '+d+' m by this speed.'}`,light?'m':'seconds');
+});
+
+function plotQuestion(q,points,dx,dy,section,label='Distance travelled (m)',time='s'){
+ return {...q,plot:{points,dx,dy,section,label,time}};
+}
+function plotSVG({points,dx,dy,section,label,time},solved=false){
+ const X=x=>50+56*x/dx,Y=y=>226-40*y/dy,at=([x,y])=>X(x)+' '+Y(y);
+ const path=pts=>'M'+pts.map(at).join('L');
+ const minor=seq(26,i=>'M'+X(i*dx/5)+' 26V226M50 '+Y(i*dy/5)+'H330').join('');
+ const major=seq(6,i=>'M'+X(i*dx)+' 26V226M50 '+Y(i*dy)+'H330').join('');
+ const labels=seq(6,i=>labelAt(X(i*dx),245,i*dx)+labelAt(25,Y(i*dy)+5,Number((i*dy).toFixed(3)))).join('');
+ const dot=(p,c,size)=>'<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="'+size+'" fill="'+c+'" stroke="white" stroke-width="1.5"/>';
+ const orange='#b84905';
+ let highlight='';
+ if(solved){
+   highlight='<g stroke-dasharray="5 4">'+section.map(([x,y])=>line('M50 '+Y(y)+'H'+X(x)+'V226','none',orange,1.8)).join('')+'</g>'+
+   line(path(section),'none',orange,4)+section.map(p=>dot(p,orange,5)).join('');
+ }
+ return fig(label+' against time in '+time+'. Coordinates (time, distance) '+points.map(p=>p.join(', ')).join(' then '),
+   labelAt(180,17,label)+line(minor,'none','#d9e6e6',.8)+line(major,'none','#99b8b7',1)+
+   line('M50 25V226H333','none','#314856',2)+labels+labelAt(190,267,'Time ('+time+')')+
+   line(path(points),'none','#1167a0',3)+points.map(p=>dot(p,'#1167a0',4)).join('')+highlight,276);
+}
+speedDrill('graph','readAxes','Read the axes','Trace up from the time axis, then across to the distance axis.',light=>{
+ const dx=choose([5,10,15,20]),dy=choose([5,10,20,25,50]),i=light?5*r(1,4):choose([3,7,9,13,16,19,22]),x=i*dx/5,y=i*dy/5;
+ const inverse=r(0,1),name=choose(['skater','jogger','cyclist']);
+ const q=item(`A ${name} travels at a steady speed. `+(inverse?`After how many seconds has the ${name} travelled ${y} m?`:`How far has the ${name} travelled after ${x} s?`),inverse?x:y,
+ `One small square is ${dx/5} s across and ${dy/5} m up.`,(inverse?'Go across from '+y+' m to the line, then down.':'Go up from '+x+' s to the line, then left.')+` The point is (${x} s, ${y} m).`,inverse?'seconds':'m');
+ if(light&&inverse)q.guide='Start on the distance axis. Read across, then down.';
+ return plotQuestion(q,[[0,0],[5*dx,5*dy]],dx,dy,[[x,y],[x,y]]);
+});
+speedDrill('graph','graphSpeed','Speed from a line','Find the time and distance at the blue dot. Check the units.',light=>{
+ const km=!light&&r(0,1),dx=km?5:choose([5,10,20]),dy=choose([5,10,20,25]),t=dx*choose([2,3,4,5]),d=dy*r(5,24)/5;
+ const v=d*(km?60:1)/t,rounded=Math.round(v*100)/100;
+ if(light&&Math.abs(v-rounded)>1e-8)return null;
+ const q=item(km?'A train travels at a steady speed. Find its speed in km/h.':'A ball rolls at a steady speed. Find its speed in m/s.'+(Math.abs(v-rounded)>1e-8?' Round to two decimal places.':''),rounded,'Speed = distance ÷ time.',
+ km?`Read ${d} km in ${t} min. Divide ${d} by ${t} for km/min, then multiply by 60 for km/h.`:`Read ${d} m at ${t} s. Speed = ${d} ÷ ${t} = ${rounded} m/s${Math.abs(v-rounded)>1e-8?' (rounded)':''}.`,km?'km/h':'m/s');
+ return plotQuestion(q,[[0,0],[t,d]],dx,dy,[[0,0],[t,d]],km?'Distance travelled (km)':'Distance travelled (m)',km?'min':'s');
+});
+speedDrill('graph','graphBack','Returning to the start','The height shows distance from the dock. A falling line means the boat is coming back.',light=>{
+ const dx=choose([5,10,20]),dy=choose([5,10,15,20]),t=dx*choose([2,4]),start=light?0:dx,d=dy*r(5,24)/5;
+ const pts=start?[[0,d],[start,d],[start+t,0]]:[[0,d],[t,0]];
+ const q=item('A boat approaches a dock. What is its speed while moving? Give a positive value.',d/t,'Measure how far the distance falls. Leave out any waiting time.',`The distance drops from ${d} m to 0 m. The moving time is ${start+t} − ${start} = ${t} s. Speed = ${d} ÷ ${t}.`,'m/s');
+ return plotQuestion(q,pts,dx,dy,pts.slice(-2),'Distance from dock (m)');
+});
+speedDrill('graph','graphStops','Stops and round trips','Flat means waiting. A return trip still counts towards distance travelled.',light=>{
+ const dx=choose([2,5,10,20]),dy=choose([5,10,15,20]),a=r(1,2)*dx,b=r(1,2)*dx,d=r(6,23)*dy/5,c=5*dx;
+ const pts=[[0,0],[a,d],[a+b,d],[c,0]];
+ const wait=light?!!r(0,1):false,avg=!light&&r(0,1);
+ const q=item('A cyclist rides straight away from home, stops and rides back. '+(wait?'How long is the stop?':avg?'What is the average speed for the whole trip, including the stop?':'How far does the cyclist travel altogether?'),wait?b:avg?2*d/c:2*d,wait?'Find the horizontal section.':'Count both the outward and return distances.',
+ wait?`The line is flat from ${a} to ${a+b} s. Subtract the two times.`:`Out ${d} m and back ${d} m gives ${2*d} m.`+(avg?` Divide by all ${c} seconds, including the stop.`:''),wait?'seconds':avg?'m/s':'m');
+ return plotQuestion(q,pts,dx,dy,wait?pts.slice(1,3):pts,'Distance from home (m)');
+});
+speedDrill('graph','graphLegs','Fastest and slowest sections','Compare steepness. Read the change in distance and time for each section.',light=>{
+ const dx=choose([5,10,20]),dy=choose([5,10,20,25]),fast=r(0,1);
+ const lengths=light?[1,1,1]:shuffle([1,2,2]);
+ const rises=shuffle([r(1,3),r(4,7),r(8,14)]);
+ const pts=[[0,0]],speeds=[];
+ for(let j=0;j<3;j++){
+  const t=lengths[j]*dx,d=rises[j]*dy/5;
+  pts.push([pts[j][0]+t,pts[j][1]+d]);speeds.push(d/t);
+ }
+ if(new Set(speeds).size!==3)return null;
+ const v=fast?Math.max(...speeds):Math.min(...speeds),i=speeds.indexOf(v),[a,b]=pts.slice(i,i+2);
+ const q=item(`A cyclist changes speed. What is the ${fast?'fastest':'slowest'} speed shown?`,v,'Speed is the change in distance divided by the change in time.',`Read each section from left to right. ${speeds.map((speed,j)=>(pts[j+1][1]-pts[j][1])+' m ÷ '+(pts[j+1][0]-pts[j][0])+' s = '+speed+' m/s').join('. ')}. The ${fast?'steepest':'shallowest'} section gives (${b[1]} − ${a[1]}) ÷ (${b[0]} − ${a[0]}) = ${v} m/s.`,'m/s');
+ return plotQuestion(q,pts,dx,dy,[a,b]);
+});
+
+speedDrill('graph','patrol','Boat patrols · km to m/s','Use just one sloping section. Convert kilometres to metres and minutes to seconds.',light=>{
+ const mins=choose([2,4,5,10]),speed=r(2,15),d=mins*60*speed/1000;
+ const pts=seq(6,i=>[i*mins,i%2?d:0]);
+ const leg=light?0:r(1,4),section=pts.slice(leg,leg+2);
+ const dy=mins*speed/50;
+ return plotQuestion(item(`A boat shuttles along a straight route. Find its speed from minute ${leg*mins} to minute ${(leg+1)*mins} in m/s.`,speed,
+ 'A falling line shows the boat moving back. Use the size of the change in distance.',
+ `The boat moves ${d} km = ${speed*mins*60} m in ${mins} min = ${mins*60} s. Divide ${speed*mins*60} by ${mins*60}.`,'m/s'),
+ pts,mins,dy,section,'Distance from pier (km)','min');
+});
+speedDrill('rates','unitSwap','Change the units','Match the time and distance units before calculating.',light=>{
+ const s=6*r(2,10),t=r(2,12)*5,km=s*t/60;
+ const subject=choose(['A ferry','A tram','A train']);
+ if(light)return item(`${subject} covers ${km} km in ${t} minutes. What is its speed in km/h?`,s,'Scale up to 60 minutes.',`${km} ÷ ${t} gives km/min. Multiply by 60 for km/h.`,'km/h');
+ const x=choose([1,2,4,5,8,10,12,15,20,25]),sec=r(3,24)*10;
+ return item(`A drone covers ${x*sec/1000} km in ${sec} seconds. What is its speed in m/s?`,x,'Convert kilometres to metres.',`${x*sec/1000} × 1,000 = ${x*sec} m. Divide by ${sec} seconds.`,'m/s');
+});
+
+const paperIds=['cards36','count37','trip38','prices39','team40'];
+function paperTask(number,name,t,guide,make){
+ const slug=paperIds[number-36];
+ starters[slug]=guide;
+ drill(t,slug,name,make);
+}
+paperTask(36,'Repeated digit cards',11,'Group the numbers by their first digit.',(light,sample)=>{
+ const [a,b,c,d]=shuffle([1,2,3,4,5,6,7,8,9]);
+ const cards=sample?[3,4,4,5]:light?choose([[a,b,b,c],[a,b,c,d],[a,a,b,b]]):choose([[a,b,b,0],[a,a,b,c,d],[a,b,c,0],[a,b,b,c]]);
+ const groups=[];
+ for(const x of new Set(cards)){
+   if(!x)continue;
+   const left=cards.slice();left.splice(left.indexOf(x),1);
+   const endings=new Set();
+   left.forEach((y,i)=>left.forEach((z,j)=>{if(i!==j)endings.add(10*y+z)}));
+   groups.push([x,endings.size]);
+ }
+ return item('Use the cards '+cards.join(', ')+'. How many different three-digit numbers can you make? Each card may be used only once per number.',
+ groups.reduce((n,p)=>n+p[1],0),'The first digit cannot be zero. Count identical arrangements only once.',
+ 'Count different endings. '+groups.map(([x,n])=>'Starting with '+x+' gives '+n).join('. ')+'. Add '+groups.map(g=>g[1]).join(' + ')+'.','',
+ fig('Digit cards',cards.map((x,i)=>{let cx=180+54*(i-(cards.length-1)/2);return line('M'+(cx-21)+' 6h42v52h-42Z','#d8f5e9')+labelAt(cx,38,x)}).join(''),65));
+});
+paperTask(37,'Count a digit in a range',6,'Check ones and tens separately.',(light,sample)=>{
+ const k=sample?5:r(2,8),a=sample?46:10*k-r(1,15),b=sample?100:10*k+r(10,light?35:75);
+ const nums=seq(b-a+1,i=>a+i),ones=nums.filter(x=>x%10===k),tens=nums.filter(x=>Math.floor(x/10)%10===k);
+ return item(`Write every integer from ${a} to ${b} inclusive. How many times do you write the digit ${k}?`,ones.length+tens.length,
+ 'Count appearances, including repeated digits.',
+ `Tens: ${tens[0]} through ${tens.at(-1)} give ${tens.length}. Ones: ${ones.join(', ')} give ${ones.length}. Add both counts. Both digits in ${11*k} count.`);
+});
+paperTask(38,'Journey time in minutes',8,'One hour is 60 minutes.',(light,sample)=>{
+ const speed=sample?90:choose(light?[30,60,90,120]:[45,54,72,75,84,90,96]);
+ const t=sample?24:r(2,35)*(light?2:4),d=speed*t/60;
+ if(!Number.isInteger(d))return null;
+ const bus=sample?'bus':choose(['coach','train','car','bus']);
+ return item(`A ${bus} travels at ${speed} km/h. How many minutes does it take to travel ${d} km?`,t,'Time = distance ÷ speed. This gives hours.',
+ `In 60 minutes it travels ${speed} km. For ${d} km, use ${d} × 60 ÷ ${speed} = ${t} minutes.`,'minutes');
+});
+paperTask(39,'Two bills, two prices',5,'Make the number of the first item equal on both bills.',(light,sample)=>{
+ const [a,b]=sample?['burgers','salads']:choose([['drinks','cakes'],['books','pens'],['wraps','salads'],['rolls','apples']]);
+ const x=sample?90:r(6,28)*10,y=sample?60:r(3,18)*5;
+ const n=sample?6:r(3,7),m=light&&!sample?n:n-1,k=sample?3:r(3,5);
+ if(n===k&&m!==n)return null;
+ const first=n*x+k*y,second=m*x+(k-1)*y;
+ const p=m/gcd(n,m),q=n/gcd(n,m),delta=p*k-q*(k-1),cash=p*first-q*second;
+ const pound=v=>'£'+(v/100).toFixed(2);
+ const explanation=sample?'Divide the first bill by 3. Two burgers and one salad cost 240p. Two bundles cost 480p. Subtract from 570p to get 90p for one burger. Now 240 − 2 × 90 = 60p.':
+ n===m?`The only difference is one extra item. Subtract ${second}p from ${first}p.`:
+ `Multiply bill 1 by ${p} and bill 2 by ${q}. Both now have ${p*n} ${a}. The difference is ${Math.abs(cash)}p for ${Math.abs(delta)} extra ${b}. Divide by ${Math.abs(delta)}.`;
+ return item(`At the same prices, ${n} ${a} and ${k} ${b} cost ${pound(first)}. Another order of ${m} ${a} and ${k-1} ${b} costs ${pound(second)}. How many pence does one ${b.slice(0,-1)} cost?`,y,'Work in pence. Compare bundles with equal numbers of '+a+'.',explanation,'p');
+});
+paperTask(40,'Working together',4,'Split the job into equal parts. Add the work done each hour.',(light,sample)=>{
+ const a=sample?3:r(2,12),b=sample?12:a*choose(light?[2,3]:[2,3,4,5,9]);
+ const rate=b/a+1,mins=60*b/rate;
+ const job=sample?'plough a field':choose(['paint a fence','tile a floor','pack an order','weed a garden']);
+ return item(`One worker can ${job} in ${a} hours. Another takes ${b} hours for the same job. Working together at their usual rates, how many minutes do they need? You can also type hours and minutes, e.g. 1h 15m.`,mins,
+ `Imagine the job has ${b} equal parts. How many parts does each worker finish per hour?`,
+ `The first does ${b} ÷ ${a} = ${b/a} parts per hour. The other does 1. Together they finish ${rate} parts every 60 minutes. For ${b} parts, calculate ${b} × 60 ÷ ${rate} = ${mins} minutes (${Math.floor(mins/60)} h ${mins%60} min).`,'minutes');
+});
+
+speedSkills.rates.push('focus-trip38');

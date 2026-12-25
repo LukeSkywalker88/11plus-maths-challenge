@@ -45,19 +45,80 @@ const score=x=>x.revealed?'Solution viewed':x.score===2?'First try':x.score===1?
 const skill=x=>byId.get(x.id)?.name||x.skill||topics[x.t]||'Earlier question';
 const pct=n=>n==null?'—':n+'%';
 const bandName=a=>a?'11+':'Year 5–6';
+// Keep active answers synchronous. Only reference an immutable batch after its
+// IndexedDB transaction has committed. A failed write leaves the last save intact.
+const archivedDates=new Set(), archiveRefs=[];
+let archivedCount=0,archiving=false,archiveBlocked=false,dbPromise;
+function archiveDB(){
+ return dbPromise??=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('maths-quest-local',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('completed',{autoIncrement:true});
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Local archive unavailable'));
+ });
+}
+async function batchIO(value,id){
+ const db=await archiveDB();
+ return new Promise((resolve,reject)=>{
+   const tx=db.transaction('completed',value?'readwrite':'readonly');
+   const store=tx.objectStore('completed'),req=value?store.add(value):store.get(id);
+   tx.oncomplete=()=>resolve(req.result);
+   tx.onabort=()=>reject(tx.error||Error('Archive transaction failed'));
+ });
+}
+function snapshot(){
+ if(!archiveRefs.length)return data;
+ const days=Object.fromEntries(Object.entries(data.days).filter(([date])=>!archivedDates.has(date)));
+ return {...data,archiveRefs,days,history:data.history.slice(archivedCount)};
+}
+async function archiveCompleted(){
+ if(archiving||archiveBlocked||broken||typeof indexedDB==='undefined')return;
+ archiving=true;
+ try{
+   while(data.history.length-archivedCount>=32){
+     const history=data.history.slice(archivedCount,archivedCount+30);
+     const days={};
+     for(const h of history)if(h.mode==='daily'&&data.days[h.date]?.finished&&!archivedDates.has(h.date))days[h.date]=data.days[h.date];
+     const id=await batchIO({history,days});
+     archiveRefs.push(id);archivedCount+=history.length;
+     for(const date of Object.keys(days))archivedDates.add(date);
+   }
+   save();
+ }catch{
+   archiveBlocked=true;
+   warn('Local archive unavailable. Export progress in Parent settings to keep a backup.');
+ }finally{archiving=false}
+}
 function save(){
  if(broken)return;
- try{localStorage.setItem(key,JSON.stringify(data))}
- catch(err){
-   // Keep scores and active sessions first if storage runs out.
-   if(err.name==='QuotaExceededError'){
-     for(const h of data.history){
-       if(!h.solutions)continue;
-       delete h.solutions;
-       try{localStorage.setItem(key,JSON.stringify(data));return}catch{}
-     }
-   }
-   warn('Storage is full or unavailable. Export your progress in Parent settings before leaving.')}
+ const batch=data.history.length-archivedCount>=32&&typeof indexedDB!=='undefined'&&!archiveBlocked;
+ try{localStorage.setItem(key,JSON.stringify(snapshot()))}
+ catch{warn('Saving failed. Export your progress in Parent settings before leaving.')}
+ if(batch&&!archiving)void archiveCompleted();
+}
+async function restoreArchive(){
+ const refs=data.archiveRefs;
+ if(!refs?.length){openQuest('daily');return}
+ broken=true;
+ view.innerHTML='<p>Loading saved practice…</p>';
+ const buttons=document.querySelectorAll('header button');
+ for(const b of buttons)b.disabled=true;
+ try{
+   const batches=await Promise.all(refs.map(id=>batchIO(null,id)));
+   const past=batches.flatMap(b=>b.history);
+   if(past.length!==refs.length*30)throw Error('Incomplete archive');
+   const days=Object.assign({},...batches.map(b=>b.days));
+   for(const d of Object.keys(days))archivedDates.add(d);
+   archiveRefs.push(...refs);archivedCount=past.length;
+   data.history=past.concat(data.history);data.days={...days,...data.days};
+   delete data.archiveRefs;broken=false;
+ }catch{
+   warn('Saved practice could not be loaded. Your previous save will not be overwritten. Close other app windows and try again.');
+   view.innerHTML='<button id="reloadApp">Try again</button>';
+   $('reloadApp').onclick=()=>location.reload();return;
+ }
+ for(const b of buttons)b.disabled=false;
+ openQuest('daily');
 }
 function banner(id,title,items){
  for(let btn of document.querySelectorAll('header button')){
@@ -117,6 +178,7 @@ function openQuest(id,date=day()){
  session=target[k];session.date??=date;session.answers??=[];save();render();
 }
 function figure(q){
+ if(q.plot)return '<figure class="journey">'+plotSVG(q.plot)+'</figure>';
  if(!q.visual){
   const m=q.q.match(/cuboid\s+(\d+)\s*×\s*(\d+)\s*×\s*(\d+)\s*cm/i);
   if(!m)return '';
@@ -127,7 +189,9 @@ function figure(q){
 function workedSolution(q){
  const unit=q.unit&&q.unit!=='£'?(q.unit==='°'?'':' ')+q.unit:'';
  const steps=[q.h,q.s].filter(Boolean).map(esc);
- return '<div class="worked"><h3>Solution</h3><ol>'+steps.map(t=>'<li>'+t+'</li>').join('')+'</ol><p>Answer <strong>'+esc(answerText(q.ans,q)+unit)+'</strong></p></div>';
+ const triangle=['focus-speedRule','focus-speedUnits','focus-unitSwap'].includes(q.id)?
+ '<figure class="formula">'+fig('Distance on top. Speed and time below.',line('M180 9L44 148H316Z','#d9f5e9')+line('M102 89H258M180 89V96M180 116V148')+labelAt(180,74,'Distance')+labelAt(129,128,'Speed')+labelAt(231,128,'Time')+labelAt(180,111,'×'),158)+'<small>Cover what you need. Side by side means multiply. Top over bottom means divide.</small></figure>':'';
+ return '<div class="worked"><h3>Solution</h3>'+triangle+(q.plot?'<figure class="journey">'+plotSVG(q.plot,true)+'<small>Follow the orange marks to the axes.</small></figure>':'')+'<ol>'+steps.map(t=>'<li>'+t+'</li>').join('')+'</ol><p>Answer <strong>'+esc(answerText(q.ans,q)+unit)+'</strong></p></div>';
 }
 function feedback(q,x){
  const title=x.revealed?'Solution viewed':x.skipped?'Skipped':['Keep practising','Good recovery!','Spot on!'][x.score];
@@ -201,9 +265,10 @@ function rateBar(a){
 function breakdown(rs,prev=[]){
  const bands=['Lighter','Harder','Year 5–6','11+'].map(a=>[a,report(rs.filter(x=>(x.tier||bandName(x.adv))===a))]);
  const subjects=topics.map((t,i)=>[t,report(rs.filter(x=>x.t===i))]).filter(x=>x[1].n).sort((a,b)=>a[1].pct-b[1].pct);
- const list=[...bands,...subjects].filter(x=>x[1].n);
+ const skills=[...new Set([...Object.values(speedSkills).flat(),...paperIds.map(x=>'focus-'+x)])].map(id=>[byId.get(id).name,report(rs.filter(x=>x.id===id))]);
+ const list=[...bands,...subjects,...skills].filter(x=>x[1].n);
  return '<div class="stack"><h2>Where to focus</h2>'+legend()+grid(['Level / topic','First try',...(prev.length?['Change¹']:[]),'Attempts','Retry ✓','Missed','Avg. time'],...list.map(([name,a])=>{
- const before=report(prev.filter(x=>name===(x.tier||bandName(x.adv))||name===topics[x.t]));
+ const before=report(prev.filter(x=>name===(x.tier||bandName(x.adv))||name===topics[x.t]||name===skill(x)));
  const change=before.n<3||a.n<3?'—':((a.pct>before.pct?'+':'')+(a.pct-before.pct)+' pp');
  return [name,'<b>'+pct(a.pct)+'</b> · '+a.first+'/'+a.n,...(prev.length?[change]:[]),rateBar(a),a.second,a.miss,a.avg==null?'—':a.avg+'s']}))+(prev.length?'<p class="muted">¹ Change in first-try accuracy vs the previous sets, in percentage points. Shown with at least three questions in each group.</p>':'')+'<p class="muted">First try = correct before a retry. Lighter includes a starting clue. Missed includes skips and solutions opened before marking. Small samples can change quickly.</p></div>';
 }
@@ -224,7 +289,7 @@ function finish(){
  const s=session,rs=rows(s),a=report(rs);
  if(!s.finished){
    s.finished=true;
-   const solutions=mode==='daily'?undefined:s.qs.map(({q,h,s,unit,ans,correct,t,id,visual})=>({q,h,s,unit,ans,correct,t,id,visual}));
+   const solutions=mode==='daily'?undefined:s.qs.map(({q,h,s,unit,ans,correct,t,id,visual,plot})=>({q,h,s,unit,ans,correct,t,id,visual,plot}));
    data.history.push({solutions,date:s.date||day(),mode,group:s.group,total:s.qs.length,score:a.score,first:a.first,second:a.second,seconds:s.seconds,results:s.results});
    // Keep the user's daily questions for worked reviews. Remove only redundant completed-session fields.
    s.working='';s.draft='';save();
@@ -264,7 +329,7 @@ function stats(){
  checkpoint();session=null;mode='stats';
  const xp=data.history.reduce((n,x)=>n+x.score*10,0);
  banner('stats','My progress',[['daily',streak()+' day streak'],['star',xp+' XP'],['stats','Level '+(1+Math.floor(xp/800))]]);
- const filters='<div class="row"><h2>Progress tracker</h2><div class="line">'+select('source','Practice type',[['daily','Daily quests'],['practice','Practice'],['review','Review'],['drill','All revision sets'],['mixed','Weak spots'],...drills.map(b=>[b.id,b.name]),['all','All activities']],historyMode)+select('band','Difficulty',drillFilter()?[['all','All questions'],['Lighter','Lighter'],['Harder','Harder']]:[['all','Both levels'],['core','Year 5–6'],['exam','11+ only']],band)+select('range','Completed sessions',[[7,'Last 7 sets'],[30,'Last 30 sets'],[0,'All sets']],windowSize)+'</div></div>';
+ const filters='<div class="row"><h2>Progress tracker</h2><div class="line">'+select('source','Practice type',[['daily','Daily quests'],['practice','Practice'],['review','Review'],['drill','All revision sets'],['mixed','Weak spots'],['speed','Speed & graphs'],['paper','Paper 36–40'],...drills.map(b=>[b.id,b.name]),['all','All activities']],historyMode)+select('band','Difficulty',drillFilter()?[['all','All questions'],['Lighter','Lighter'],['Harder','Harder']]:[['all','Both levels'],['core','Year 5–6'],['exam','11+ only']],band)+select('range','Completed sessions',[[7,'Last 7 sets'],[30,'Last 30 sets'],[0,'All sets']],windowSize)+'</div></div>';
  const unfinished=Object.entries(data.days).filter(([,s])=>!s.finished).reverse();
  const resume=unfinished.length&&!drillFilter()?'<div class="stack"><h3>Still in progress</h3>'+unfinished.map(([d,s])=>{
    const a=report(rows(s));
@@ -325,7 +390,7 @@ $('drill').onclick=drillMenu;$('stats').onclick=stats;$('settings').onclick=sett
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(promptEvent){await promptEvent.prompt();promptEvent=null;$('install').hidden=true}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>warn('Offline mode is unavailable. You can still practise online.'));
-openQuest('daily');
+void restoreArchive();
 
 function registerCustom(spec){
   const {t,id,name,adv,prompt,hint,rule}=spec;
@@ -367,19 +432,19 @@ function manageTemplates(){
   });
 }
 
-function groupName(id){return id==='mixed'?'Weak spots':byId.get(id)?.name||'Revision'}
+function groupName(id){return id==='paper'?'Paper 36–40':id==='speed'?'Speed & graphs':id==='mixed'?'Weak spots':byId.get(id)?.name||'Revision'}
 function drillMenu(){
  checkpoint();session=null;mode='drill';
  data.drillSessions??={};
  banner('drill','Revision',[['book',drills.length+' skills'],['star','Two levels'],['timer','5–20 questions']]);
- const groups=[['mixed','Start weak spots →'],...drills.slice().sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
+ const groups=[['mixed','Start weak spots →'],['speed','Speed & graphs →'],['paper','Paper 36–40 →'],...drills.slice().sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
  const cards=groups.map(([id,name])=>{
    const s=data.drillSessions[id],unfinished=s&&!s.finished;
    const history=data.history.filter(h=>h.group===id);
    const last=history.at(-1),a=report(rows(last));
-   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':id==='mixed'?'Mixed paper practice + Daily Quest corrections':topics[byId.get(id).t])+'</span></button>';
+   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':id==='mixed'?'Mixed paper practice + Daily Quest corrections':id==='paper'?'Digit cards · Counting · Journey times · Prices · Teamwork':id==='speed'?'2 graphs, 1 formula and 2 word problems per 5 questions':topics[byId.get(id).t])+'</span></button>';
  });
- view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>Four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.shift()+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
+ view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>In Weak spots, practise four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.shift()+cards.shift()+cards.shift()+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
  $('tier').onchange=e=>{data.tier=e.target.value;save()};
  $('oldReview').onclick=()=>openQuest('review');
  $('length').onchange=e=>{data.drillSize=+e.target.value;save()};
@@ -401,7 +466,7 @@ function launchDrill(group){
  session=s;render();window.scrollTo?.(0,0);
 }
 function showDrillStats(id){historyMode=id;band='all';stats();window.scrollTo?.(0,0)}
-function drillFilter(){return historyMode==='drill'||historyMode==='mixed'||historyMode.startsWith('focus-')}
+function drillFilter(){return historyMode==='drill'||historyMode==='mixed'||historyMode==='speed'||historyMode==='paper'||historyMode.startsWith('focus-')}
 
 function paceNote(rs){
  const reads=rs.filter(x=>x.revealed).length;
@@ -428,8 +493,8 @@ function train(s,x){
  if(!x.tier)return;
  const w=data.training??={},needs=x.score<2||x.seconds>60;
  w[x.id]=needs?Math.min(6,(w[x.id]||0)+(x.score===0?3:x.score===1?2:1)):Math.max(-1,(w[x.id]||0)-2);
- if(!needs||s.group!=='mixed'||s.qs[s.i].repeat)return;
- const index=s.qs.findIndex((q,i)=>i>=s.i+3&&q.tier&&!q.repeat);
+ if(!needs||!['mixed','speed'].includes(s.group)||s.qs[s.i].repeat)return;
+ const index=s.qs.findIndex((q,i)=>i>=s.i+3&&q.tier&&!q.repeat&&(s.group!=='speed'||Object.values(speedSkills).some(ids=>ids.includes(x.id)&&ids.includes(q.id))));
  if(index<0)return;
  const seen=new Set(data.drillKeys||[]),q=revisionItem(byId.get(x.id),s.qs[index].tier==='Lighter',new Set(s.qs.map(questionKey)),seen,rotation);
  if(q){q.repeat=true;s.qs[index]=q;data.drillKeys=[...seen].slice(-2500)}

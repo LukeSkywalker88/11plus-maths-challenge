@@ -169,3 +169,9 @@ td,th{padding:9px 6px}
 .worked li::marker{font-weight:bold;color:var(--green)}
 .worked p{border-top:1px solid #bddfcf;padding-top:9px}
 .worked strong{margin-left:8px;font-size:1.2em}
+.drillCard[data-group=speed]{background:#e7f4ff;border-color:#99cade;color:#124a74;font-size:1.12rem}
+.drillCard[data-group=speed] svg{color:#1167a0}
+.journey svg{max-width:490px}
+.journey small{color:#974205;font-weight:700}
+@media(max-width:530px){.journey{margin-inline:-10px}.worked .journey{margin-inline:-16px}}
+.formula svg{max-width:285px}.formula small{max-width:380px;margin:auto}.formula svg text{font-weight:700}

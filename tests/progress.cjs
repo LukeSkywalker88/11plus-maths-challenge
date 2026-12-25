@@ -130,3 +130,20 @@ run=boot();
 assert.equal(run('JSON.stringify(session.qs)'),JSON.stringify(after.days[date].qs));
 run("launchDrill('focus-chase');assert.equal(data.rotation['focus-chase'].turn,10)");
 console.log('Untouched migration, draft protection, persisted rotation and unchanged resume passed');
+run(`
+ drillMenu();assert(view.innerHTML.includes('Speed &amp; graphs'));
+ data.drillSize=10;launchDrill('speed');
+ assert.equal(session.qs.filter(q=>q.plot).length,4);
+ for(let i=0;i<10;i++){
+   const q=session.qs[i];
+   if(i===0||i===2){
+    $('solution').onclick();assert.equal(session.results[i].score,0);
+    assert(view.innerHTML.includes(i===0?'Cover what you need':'Follow the orange'));
+   }else{$('answer').value=answerText(q.ans,q);submit(false)}
+   $('next').onclick();
+ }
+ assert.equal(data.history.at(-1).score,16);
+ assert(sessionHistory(data.history.at(-1)).includes('Follow the orange'));
+ showDrillStats('speed');assert(view.innerHTML.includes('Choose the formula'));
+`);
+console.log('Speed menu, hints, solution guides, marks, history and tracking passed');
