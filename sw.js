@@ -1,5 +1,5 @@
-const CACHE = 'maths-release-1-5-1';
-const FILES = ['./','./index.html','./questions.js?v=151','./app.js?v=151','./quest.css?v=151','./manifest.json','./icon.svg'];
+const CACHE = 'maths-release-1-6-0';
+const FILES = ['./','./index.html','./questions.js?v=160','./app.js?v=160','./quest.css?v=160','./manifest.json','./icon.svg'];
 const urls = new Set(FILES.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);

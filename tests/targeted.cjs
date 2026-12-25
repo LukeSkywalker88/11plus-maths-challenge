@@ -9,7 +9,7 @@ function checks(){
  for(const b of [...drills,{id:'mixed'}]){
    const seen=new Set();
    for(let n of [5,10,15,20])for(let i=0;i<5;i++){
-     let qs=makeDrill(b.id,n,seen);
+     let qs=makeDrill(b.id,n,seen,'mixed',{},[],null);
      assert.equal(qs.length,n);assert.equal(new Set(qs.map(questionKey)).size,n);
      for(const q of qs){
        assert(b.id==='mixed'||b.id===q.id);

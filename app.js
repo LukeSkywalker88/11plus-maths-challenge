@@ -66,6 +66,11 @@ function banner(id,title,items){
  }
  $('hero').innerHTML='<div class="banner">'+landscape+'<h1>'+esc(title)+'</h1><div class="meta">'+items.map(([i,t])=>'<span>'+icon(i)+esc(t)+'</span>').join('')+'</div></div>';
 }
+const rotation=data.rotation??={};
+const previewRotation={};
+function untouched(s){
+ return s&&!s.generator&&!s.finished&&!s.i&&!s.attempt&&!s.draft&&!s.working&&!s.answers?.length&&!rows(s).length;
+}
 function recent(){return data.history.filter(x=>x.mode==='daily').slice(-7).flatMap(rows)}
 function create(review=false){
  const seen=new Set(data.questionKeys||[]);
@@ -79,10 +84,10 @@ function create(review=false){
    }
    todo=Array.from(pool.values());
  }
- const qs=makeSet({...data.config,seen,recent:recent(),review:todo});
+ const qs=makeSet({...data.config,seen,recent:recent(),review:todo,rotation});
  if(!qs.length)return null;
  data.questionKeys=[...seen];
- return {date:day(),qs,i:0,results:[],attempt:0,seconds:0,finished:false,questionSeconds:0,answers:[]};
+ return {generator:16,date:day(),qs,i:0,results:[],attempt:0,seconds:0,finished:false,questionSeconds:0,answers:[]};
 }
 function elapsed(){return clockStart===null?0:Math.max(0,Math.floor((Date.now()-clockStart)/1000))}
 function startClock(){if(session&&!session.finished&&!session.results[session.i]&&!document.hidden&&clockStart===null)clockStart=Date.now()}
@@ -104,7 +109,7 @@ window.addEventListener('pagehide',()=>checkpoint());window.addEventListener('pa
 function openQuest(id,date=day()){
  checkpoint();mode=id;
  let target=id==='daily'?data.days:data,k=id==='daily'?date:id+'Session';
- if(!target[k]||(id!=='daily'&&target[k].finished)){
+ if(!target[k]||(id!=='daily'&&target[k].finished)||(date===day()&&id!=='review'&&untouched(target[k]))){
    let s=create(id==='review');
    if(!s){session=null;banner('review','Review',[['star','Every mistake is a chance to learn']]);view.innerHTML='<div class="card stack"><h2>All caught up!</h2><p>Questions you miss or solve on your second try will appear here as fresh challenges.</p><button class="primary" id="go">Daily Quest</button></div>';$('go').onclick=()=>openQuest('daily');return}
    target[k]=s;
@@ -305,7 +310,7 @@ function settings(){
  $('ratio').onchange=e=>{data.config.count=+e.target.value;save()};
  $('adaptive').onchange=e=>{data.config.adaptive=e.target.value==='on';save()};
  function preview(){
-   const b=byId.get($('type').value),q=build(b);
+   const b=byId.get($('type').value),q=varied(b,previewRotation);advance(previewRotation,q);
    let a=report(data.history.flatMap(rows).filter(x=>x.id===q.id));
    $('preview').innerHTML='<div class="line"><span class="tag '+(b.adv?'exam':'')+'">'+(drills.includes(b)?'Revision · Harder':bandName(b.adv))+'</span><span>'+a.n+' answered · '+pct(a.pct)+' first try · '+(a.avg==null?'—':a.avg+'s')+' average</span></div><h3>'+esc(q.q)+'</h3>'+figure(q)+'<p>Hint: '+esc(q.h)+'</p><div class="feedback good">'+esc(q.s)+'<br>Answer: '+esc(answerText(q.ans,q))+' '+esc(q.unit==='£'?'':q.unit)+'</div>';
  }
@@ -384,12 +389,13 @@ function drillMenu(){
 function launchDrill(group){
  checkpoint();mode='drill';data.drillSessions??={};
  let s=data.drillSessions[group];
- if(!s||s.finished){
+ if(!s||s.finished||untouched(s)){
    const seen=new Set([...(data.drillKeys||[]),...(data.questionKeys||[])]);
    for(const day of Object.values(data.days))for(const q of day.qs||[])seen.add(questionKey(q));
-   let qs=makeDrill(group,data.drillSize||10,seen,data.tier,data.training,dailyErrors());
+   const tier=untouched(s)?s.tier:data.tier;
+   let qs=makeDrill(group,untouched(s)?s.qs.length:data.drillSize||10,seen,tier,data.training,dailyErrors(),rotation);
    data.drillKeys=[...seen].slice(-2500);
-   s={date:day(),qs,group,tier:data.tier||"mixed",i:0,results:[],attempt:0,seconds:0,finished:false,questionSeconds:0,answers:[]};
+   s={generator:16,date:day(),qs,group,tier:tier||"mixed",i:0,results:[],attempt:0,seconds:0,finished:false,questionSeconds:0,answers:[]};
    data.drillSessions[group]=s;save();
  }
  session=s;render();window.scrollTo?.(0,0);
@@ -425,6 +431,6 @@ function train(s,x){
  if(!needs||s.group!=='mixed'||s.qs[s.i].repeat)return;
  const index=s.qs.findIndex((q,i)=>i>=s.i+3&&q.tier&&!q.repeat);
  if(index<0)return;
- const seen=new Set(data.drillKeys||[]),q=revisionItem(byId.get(x.id),s.qs[index].tier==='Lighter',new Set(s.qs.map(questionKey)),seen);
+ const seen=new Set(data.drillKeys||[]),q=revisionItem(byId.get(x.id),s.qs[index].tier==='Lighter',new Set(s.qs.map(questionKey)),seen,rotation);
  if(q){q.repeat=true;s.qs[index]=q;data.drillKeys=[...seen].slice(-2500)}
 }

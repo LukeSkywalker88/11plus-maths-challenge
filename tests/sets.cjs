@@ -14,9 +14,9 @@ function check(q){
 for(let b of bank)for(let i=0;i<250;i++)check(b.id==='connections'?build(b):withChoices(build(b)));
 let total=0;
 for(let count of [6,9,12,15,18]){
- let seen=new Set(),recent=[],ids=new Set();
+ let rotation={},seen=new Set(),recent=[],ids=new Set();
  for(let i=0;i<135;i++){
-  let qs=makeSet({count,seen,recent});
+  let qs=makeSet({count,seen,recent,rotation});
   assert.equal(qs.length,30);assert.equal(qs.filter(q=>q.adv).length,count);
   assert.equal(qs.filter(q=>q.choices).length,12);
   assert.equal(new Set(qs.map(questionKey)).size,30);

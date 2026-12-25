@@ -1,4 +1,4 @@
-# Maths Quest 1.5.1
+# Maths Quest 1.6.0
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -26,6 +26,7 @@ Run the following from this folder with Node.js 22 or newer.
     node tests/papers.cjs
     node tests/progress.cjs
     node tests/targeted.cjs
+    node tests/variation.cjs
 
 The tests cover the template bank and five level mixes, independent calculations for eight multi-step types, and simulated saved progress and scoring. They do not certify examination equivalence or verify an individual device.
 
@@ -38,3 +39,9 @@ The default set alternates guided Lighter and independent Harder paper questions
 ## Worked solutions
 
 Show solution closes an unmarked question immediately for 0/2, including during a retry. It is recorded as Solution viewed and counts towards weak skills. View solution after marking leaves points unchanged. The end screen lists every worked solution. Progress → Full set uses stored daily questions and saves worked examples for other sets completed from 1.5.1 onwards. If local storage fills, older non-daily solution copies may expire to preserve scores and current work.
+
+## Changing the question
+
+For 38 skills, vary() binds a generator to an existing skill ID. A cycle combines three settings with three unknowns. Each group of three changes both setting and question, then a classic example follows. The saved rotation advances only for questions chosen for a set. Parent previews use a separate rotation. Daily Quest, Practice, Review and Revision share the learner’s rotation and retain the original scoring and skill history.
+
+On the first launch after upgrading, today’s untouched daily set and untouched Practice and Revision sets regenerate on opening. Sets with a draft, working, an attempt, a result or saved progress keep their questions. New sets have a generator marker so reopening does not generate another set.

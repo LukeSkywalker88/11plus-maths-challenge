@@ -373,17 +373,19 @@ function focusAreas(rows){
   }).filter(x=>x.priority>0).sort((a,b)=>b.priority-a.priority);
 }
 // Keep a balanced core, then use recent first-try errors for a few flexible slots.
-function makeSet({count=12,seen=new Set(),recent=[],review=null,adaptive=true}={}){
+function makeSet({count=12,seen=new Set(),recent=[],review=null,adaptive=true,rotation={}}={}){
   const used=new Set(),keys=new Set(),list=[];
   const focus=adaptive?focusAreas(recent):[];
   const prior=new Set(recent.slice(-30).map(x=>x.id));
   function put(adv,pred=()=>true,preferred){
     let options=shuffle(bank.filter(b=>b.adv===adv&&!used.has(b.id)&&pred(b)));
     options.sort((a,b)=>Number(prior.has(a.id))-Number(prior.has(b.id)));
+    const usedFamilies=new Set(list.map(q=>families.get(q.id)).filter(Boolean));
+    options.sort((a,b)=>Number(usedFamilies.has(families.get(a.id)))-Number(usedFamilies.has(families.get(b.id))));
     if(preferred)options.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
     let fallback;
     for(let i=0;i<18;i++)for(const b of options){
-      let q=build(b),k=questionKey(q);
+      let q=varied(b,rotation),k=questionKey(q);
       if(keys.has(k))continue;
       if(!seen.has(k)){reserve(q,k);return true}
       fallback??=[q,k];
@@ -391,14 +393,14 @@ function makeSet({count=12,seen=new Set(),recent=[],review=null,adaptive=true}={
     if(fallback&&!review&&!['volume','area'].includes(byId.get(fallback[0].id).tag)){
       const alt=shuffle(bank.filter(b=>b.adv===adv&&!used.has(b.id)&&!b.tag&&(![1,2,10].includes(fallback[0].t)||b.t===fallback[0].t)));
       for(const b of alt){
-        let q=build(b),k=questionKey(q);
+        let q=varied(b,rotation),k=questionKey(q);
         if(!seen.has(k)&&(!fallback[0].visual||q.visual)){reserve(q,k);return true}
       }
     }
     if(fallback){reserve(...fallback);return true}
     return false;
   }
-  function reserve(q,k){used.add(q.id);keys.add(k);seen.add(k);list.push(q)}
+  function reserve(q,k){advance(rotation,q);used.add(q.id);keys.add(k);seen.add(k);list.push(q)}
   if(review){
     for(let x of review){
       const b=byId.get(x.id);
@@ -648,22 +650,23 @@ drill(7,'quads','Quadrilateral names',light=>{
 const starters={
  prime:'Try splitting off 2, 3 or 5 first.',parity:'Draw pairs like (1, 2), (3, 4). What is each difference?',digits:'Make three columns for hundreds, tens and ones.',reverse:'Draw two equal bars and add a short extra piece to one.',machines:'Draw one bar for the start. Split it into the number of parts in the division.',balance:'Start with 100 squares. Cross out the percentage spent.',race:'Draw one bar for Sam and several equal bars for Lea.',ways:'List combinations with no large coins first.',limit:'Try using only the bigger coin first.',rect:'Start a table of rows and columns.',squares:'Count the four tiny squares in the middle first.',planA:'Draw a horizontal line at each step.',planP:'Find the full width from the top and the step.',clock:'Start at 12. Each hour mark is 30°.',equal:'A triangle’s angles add to 180°.',whole:'Write three divisions, one for each edge.',notch:'Ignore the cuts at first. Find the outer width and height.',bath:'Write down how much water goes in and how much leaves in one minute.',chase:'The lead is the extra distance to cover.',average:'Multiply the old average by the number of games already played.',fare:'Try all small taxis, then replace one at a time.',coverage:'Start with 1p, then add 2p. Which amounts can you make?',input:'Compare the output with A × B.',merge:'Write a plus bracket and a minus bracket.',sides:'Area is length times width.',remainders:'Write the times tables side by side.',places:'A whole is 10 tenths. Each tenth is 100 thousandths.',blocks:'Add the first two bottom numbers.',sub:'Think of b as a bar and c as a shorter bar.',scaleFact:'Compare the new factors with the original ones.',symbols:'Look for a diamond with just one symbol.',tilesX:'Count a full rectangle, then subtract the missing tile.',compare:'Percent means out of 100.',quads:'A square must have four equal sides and four right angles.'
 };
-function revisionItem(spec,light,used,seen){
+function revisionItem(spec,light,used,seen,rotation={}){
  let best;
  for(let i=0;i<100;i++){
-   const q=build(spec.id.startsWith("focus-")?{...spec,make:()=>spec.make(light)}:spec),key=questionKey(q);
+   const q=varied(spec,rotation,light),key=questionKey(q);
    if(used.has(key))continue;
    best=q;if(!seen.has(key))break;
  }
  if(!best)return null;
+ advance(rotation,best);
  const key=questionKey(best);used.add(key);seen.add(key);
  if(spec.id.startsWith('focus-')){
    best.tier=light?'Lighter':'Harder';
-   if(light)best.guide=starters[spec.id.slice(6)];
+   if(light)best.guide||=starters[spec.id.slice(6)];
  }else best.origin='Daily Quest';
  return best;
 }
-function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[]){
+function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotation={}){
  const specs=group==='mixed'?drills:drills.filter(b=>b.id===group);
  if(!specs.length||![5,10,15,20].includes(n))throw Error('Invalid practice selection');
  const used=new Set(),pool=shuffle(specs).sort((a,b)=>(weights[b.id]||0)-(weights[a.id]||0));
@@ -671,10 +674,10 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[]){
  const qs=seq(n,i=>{
    if(group==='mixed'&&i%5===4&&daily.length){
      const spec=daily[Math.floor(i/5)%daily.length];
-     const q=revisionItem(spec,false,used,seen);if(q)return q;
+     const q=revisionItem(spec,false,used,seen,rotation);if(q)return q;
    }
    const light=tier==='lighter'||tier==='mixed'&&turn%2===0;
-   const q=revisionItem(pool[turn++%pool.length],light,used,seen);
+   const q=revisionItem(pool[turn++%pool.length],light,used,seen,rotation);
    if(!q)throw Error('Please try this set again');
    return q;
  });
@@ -682,3 +685,252 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[]){
  for(let q of qs)delete q.distractors;
  return qs;
 }
+
+// Keep the skill ID for progress. Rotate the setting independently of the unknown.
+// Each family has three settings, three things to find and its original task.
+const families=new Map();
+function vary(ids,make){
+ for(const id of ids.split(' ')){
+   if(!byId.has(id)||families.has(id))throw Error('Unknown or repeated skill '+id);
+   families.set(id,make);
+ }
+}
+function varied(spec,rotation,light=false){
+ const make=families.get(spec.id);
+ const original=()=>build({...spec,make:()=>spec.make(light)});
+ if(!rotation||!make)return original();
+ const state=rotation[spec.id]??={form:r(0,2),scene:r(0,2),step:choose([1,2]),turn:0};
+ // Run through all nine combinations in three rounds with a classic between rounds.
+ const lap=Math.floor(state.turn/4)%3,pos=state.turn%4;
+ if(pos===3)return original();
+ const form=(state.form+pos*state.step)%3,scene=(state.scene+pos+lap)%3;
+ const q=build({...spec,make:()=>make(form,scene,light,spec.id)});
+ if(!light)delete q.guide;
+ return {...q,form,scene};
+}
+function advance(rotation,q){
+ if(rotation?.[q.id])rotation[q.id].turn++;
+}
+function story(intro,forms,form,hint,unit='',visual='',guide=''){
+ const [ask,ans,s,u=unit]=forms[form];
+ return {...item(intro+' '+ask,ans,hint,s,u,visual),guide:guide||'Underline what you know and circle the quantity you need.'};
+}
+vary('distance',(f,i)=>{
+ const [vehicle,speed]=[['A ferry',r(3,8)*5],['A train',r(12,30)*5],['A cyclist',r(2,6)*5]][i];
+ const mins=r(2,9)*12,km=speed*mins/60;
+ return story(vehicle+' travels at a steady speed.',[
+  [`At ${speed} km/h, how far does it travel in ${mins} minutes?`,km,`${mins} ÷ 60 = ${mins/60} hours. Multiply by ${speed}.`,'km'],
+  [`It covers ${km} km in ${mins} minutes. What is its speed in km/h?`,speed,`Divide ${km} by ${mins/60} hours to find the distance in one hour.`,'km/h'],
+  [`How many minutes does it take to cover ${km} km at ${speed} km/h?`,mins,`${km} ÷ ${speed} = ${mins/60} hours. Multiply by 60.`,'minutes']
+ ],f,'Distance = speed × time. Keep the time in hours when using km/h.');
+});
+vary('multiply divide',(f,i,light,id)=>{
+ const [where,group,thing]=(id==='multiply'?[['A seed bank fills','trays','seeds'],['A festival prints','booklets','tickets'],['A designer creates','sheets','stickers']]:[['A librarian fills','shelves','books'],['A baker fills','boxes','biscuits'],['A gardener plants','rows','tulips']])[i];
+ const a=r(12,32),b=r(11,65),n=a*b;
+ return story(where+' '+group+' with the same number of '+thing+' in each.',[
+  [`There are ${a} ${group} with ${b} ${thing} in each. How many ${thing} altogether?`,n,`${a} × ${b-b%10} = ${a*(b-b%10)}. Add ${a} × ${b%10} = ${a*(b%10)}.`],
+  [`${n} ${thing} are shared among ${a} ${group}. How many ${thing} in each?`,b,`${n} ÷ ${a}. Check by multiplying ${b} by ${a} to get ${n}.`],
+  [`Each holds ${b} ${thing}. How many full ${group} hold exactly ${n} ${thing}?`,a,`Count groups of ${b} in ${n}. Ten groups hold ${10*b}. Keep grouping the remaining ${n-10*b}.`]
+ ],f,'The number of groups times the amount in each gives the total.');
+});
+vary('fractionOf percent',(f,i,light,id)=>{
+ const fraction=id==='fractionOf',d=fraction?choose([3,5,7,8,9]):20,k=r(1,d-1),part=r(3,19),n=d*part,m=k*part;
+ const [all,sub]=(fraction?[['books','comics'],['athletes','swimmers'],['trees','oaks']]:[['tickets','child tickets'],['balloons','blue balloons'],['pets','cats']])[i];
+ const share=fraction?k+'/'+d:k*5+'%',method=`${n} ÷ ${d} = ${part} per part. Multiply by ${k} for ${m}.`;
+ return story(`${(fraction?['At a library','At a sports camp','In a wood']:['At a theatre','At a party','At an animal shelter'])[i]}, ${share} of the ${all} are ${sub}.`,[
+  [`There are ${n} ${all}. How many are ${sub}?`,m,method],
+  [`There are ${m} ${sub}. How many ${all} are there in total?`,n,`${m} ÷ ${k} = ${part} per part. Multiply by ${d}.`],
+  [`There are ${n} ${all}. How many are not ${sub}?`,n-m,method+` Subtract ${m} from ${n}.`]
+ ],f,`Picture ${d} equal groups. The selected share covers ${k} of them.`);
+});
+vary('recipe unitPrice scaleRecipe',(f,i,light,id)=>{
+ const [things,supply,unit]=({
+  recipe:[['loaves','flour','g'],['smoothies','juice','ml'],['pizzas','cheese','g']],
+  unitPrice:[['rides','tickets','£'],['posters','printing','£'],['lessons','tuition','£']],
+  scaleRecipe:[['candles','wax','g'],['gift bags','ribbon','cm'],['model boats','paint','ml']]
+ })[id][i],a=r(3,9),b=a+r(2,9),u=unit==='£'?r(3,12):r(2,16)*5;
+ const amount=v=>unit==='£'?'£'+v:v+' '+unit;
+ const price=unit==='£',intro=price?`${a} ${things} cost ${amount(a*u)} in total.`:`Making ${a} ${things} uses ${amount(a*u)} of ${supply}.`;
+ return story(intro+(price?' Each costs the same.':' Each uses the same amount.'),[
+  [price?`What do ${b} ${things} cost?`:`How much ${supply} is needed for ${b} ${things}?`,b*u,`${a*u} ÷ ${a} = ${u} each. Multiply by ${b}.`],
+  [price?`How many ${things} can you buy for ${amount(b*u)}?`:`How many ${things} can be made with ${amount(b*u)} of ${supply}?`,b,`Each uses ${amount(u)}. Divide ${b*u} by ${u}.`,''],
+  [price?`How much extra would ${b} ${things} cost compared with ${a}?`:`How much extra ${supply} is needed to make ${b} instead of ${a}?`,(b-a)*u,`The extra ${b-a} each need ${amount(u)}. Multiply ${b-a} by ${u}.`]
+ ],f,'Find the amount for one first.',unit);
+});
+vary('mean missingMean focus-average',(f,i,light,id)=>{
+ const [intro,round,unit]=({
+ mean:[['A player tracks scores.','games','points'],['A library records loans.','days','loans'],['A gardener counts new flowers.','weeks','flowers']],
+ missingMean:[['A collector sorts stamps.','albums','stamps'],['A farmer counts eggs.','days','eggs'],['A coach records laps.','sessions','laps']],
+ 'focus-average':[['An archer tracks scores.','rounds','points'],['A baker counts sales.','days','cakes'],['A shelter tracks adoptions.','weeks','pets']]
+ })[id][i];
+ const n=light?4:r(3,8),a=r(3,12),b=a+(light?1:r(1,3)),last=b*(n+1)-a*n;
+ const start=`The mean over ${n} ${round} is ${a} ${unit}.`;
+ return story(intro,[
+  [start+` What count in the next ${round.slice(0,-1)} raises the mean to ${b}?`,last,`Target total = ${n+1} × ${b} = ${(n+1)*b}. Subtract the old total of ${a*n}.`],
+  [start+` The next count is ${last}. What is the new mean?`,b,`Add ${last} to ${a*n}, then divide by ${n+1}.`],
+  [`After ${n+1} ${round} the mean is ${b} ${unit}. The final count was ${last}. What was the mean after the first ${n} ${round}?`,a,`${n+1} × ${b} − ${last} = ${n*a}. Divide by ${n}.`]
+ ],f,'Total = mean × number of results.',unit,'Write the number of results before and after the last one.');
+});
+vary('increase decrease reversePercent focus-balance',(f,i,light,id)=>{
+ const up=id==='increase',money=id==='reversePercent'||id==='focus-balance';
+ const thing=(id==='focus-balance'?['holiday fund','prize budget','school fund']:up?['club membership','park attendance','school roll']:money?['travel fund','book budget','prize fund']:['stock of badges','supply of stamps','collection of cards'])[i];
+ const p=choose(light?[10,20,25,50]:money?[15,25,30,35,40,45,60,75]:[10,20,25,50]),k=r(1,12),old=k*100,d=k*p,now=old+(up?d:-d),pc=now/k;
+ const fmt=x=>money?'£'+x:String(x);
+ return story(`The ${thing} ${up?'increases':'decreases'} by ${p}%.`,[
+  [`It now stands at ${fmt(now)}. What was it originally?`,old,`${fmt(now)} represents ${pc}%. Divide by ${pc} and multiply by 100.`],
+  [`It now stands at ${fmt(now)}. How much did it change by?`,d,`${now} ÷ ${pc} = ${k} for 1%. Multiply by ${p}.`],
+  [`The change was ${fmt(d)}. What is the new total?`,now,`${d} ÷ ${p} = ${k} for 1%. Multiply by ${pc}.`]
+ ],f,`The new total is ${pc}% of the original.`,money?'£':'','','Draw a bar for 100% before the change.');
+});
+vary('tickets discountCost',(f,i,light,id)=>{
+ const [where,what]=({tickets:[['concert','programmes'],['cinema','gift cards'],['fair','passes']],discountCost:[['sale','shirts'],['outlet','bags'],['book fair','books']]})[id][i];
+ const count=r(3,12),p=r(2,9),extra=r(2,9),discount=id==='discountCost';
+ const intro=`At ${where==='outlet'?'an':'a'} ${where}, ${what} ${discount?'are 25% off the usual £'+p*4:'cost £'+p} each. There is one delivery charge per order.`;
+ const cost=discount?p*3:p,bill=cost*count+extra;
+ return story(intro,[
+  [`How much for ${count} ${what} with £${extra} delivery?`,bill,`${count} × £${cost} = £${cost*count}. Add £${extra}.`],
+  [`The bill is £${bill} including £${extra} delivery. How many ${what} were bought?`,count,`£${bill} − £${extra} = £${cost*count}. Divide by £${cost}.`,''],
+  [`${count} ${what} cost £${bill} with delivery. What is the delivery charge?`,extra,`Subtract ${count} × £${cost} from £${bill}.`]
+ ],f,discount?'Take one quarter off the usual price first.':'Keep the one-off fee separate from the cost per item.','£');
+});
+vary('focus-chase',(f,i,light)=>{
+ const [a,b]=[['A cyclist','a runner'],['A speedboat','a kayak'],['A racing car','a go-kart']][i];
+ const slow=[r(2,4),r(2,5),r(7,12)][i],gap=r(1,5)+(light?0:.5),fast=slow+gap,t=2*r(4,20),lead=gap*t;
+ return story(`${a} chases ${b} moving at ${slow} m/s. Both keep steady speeds in the same direction.`,[
+  [`The lead is ${lead} m. What speed does the chaser need to catch up in ${t} seconds?`,fast,`Close ${lead} ÷ ${t} = ${gap} metres every second. Add ${slow}.`,'m/s'],
+  [`The chaser moves at ${fast} m/s. How many seconds to close a ${lead} m gap?`,t,`Each second the gap shrinks by ${fast} − ${slow} = ${gap} m. Divide ${lead} by ${gap}.`,'seconds'],
+  [`The chaser moves at ${fast} m/s and catches up after ${t} seconds. How far ahead was the leader at the start?`,lead,`The speed difference is ${fast} − ${slow} = ${gap} m/s. Multiply by ${t}.`,'m']
+ ],f,'Use the difference in speeds to work out how quickly the gap closes.','','','Think about how far each travels in one second.');
+});
+vary('focus-race',(f,i,light)=>{
+ const sport=['skate','paddle','ski'][i],m=light?2:r(3,5),a=r(6,42),b=a*m,d=b-a;
+ return story(`Tess and Kai ${sport} towards the same finish. Tess is ${m} times as fast. They start together and finish at the same time.`,[
+  [`Kai starts ${d} m ahead. How far does Tess travel?`,b,`${m-1} shares cover ${d} m. One share is ${a} m. Tess travels ${m} shares.`],
+  [`Tess travels ${b} m. What head start does Kai get?`,d,`Kai travels ${b} ÷ ${m} = ${a} m. Subtract this from ${b} m.`],
+  [`Kai starts ${d} m ahead. How far does Kai travel?`,a,`Their distances differ by ${m} − 1 = ${m-1} shares. Divide ${d} by ${m-1}.`]
+ ],f,'The distances have the same ratio as the speeds.','m','','Sketch one bar for Kai. Give Tess a bar several times as long.');
+});
+vary('focus-bath v13-flow',(f,i,light,id)=>{
+ const vessel=(id==='focus-bath'?['pond','aquarium','pool']:['water butt','irrigation tank','fountain basin'])[i];
+ const start=r(10,35),out=r(2,8),gain=2*r(2,9),rate=gain+out,t=r(2,14)+(light?0:.5),full=start+gain*t;
+ const diagram=fig('Water levels in the '+vessel,line('M35 22V135H195V22')+line('M36 134h158v-'+110*start/full+'h-158Z','#8dd5ff','#8dd5ff')+labelAt(272,30,full+' L full')+labelAt(272,130-100*start/full,start+' L now'),150);
+ return story(`${/^[aeiou]/.test(vessel)?'An':'A'} ${vessel} holds ${full} litres when full. It starts with ${start} litres. Water flows in and out at steady rates.`,[
+  [`Each minute ${rate} L enters and ${out} L drains away. How many minutes until full?`,t,`The net gain is ${rate} − ${out} = ${gain} L per minute. Divide ${full-start} by ${gain}.`,'minutes'],
+  [`It fills in ${t} minutes while losing ${out} L per minute. How much enters per minute?`,rate,`${full-start} ÷ ${t} = ${gain} L gained per minute. Add the ${out} L lost.`,'L/min'],
+  [`It fills in ${t} minutes with ${rate} L entering per minute. How much drains away per minute?`,out,`The net gain is ${full-start} ÷ ${t} = ${gain} L per minute. Subtract this from ${rate}.`,'L/min']
+ ],f,`The space left is ${full} − ${start} = ${full-start} litres.`,'',diagram,'Draw one arrow in and one arrow out.');
+});
+vary('cuboid reverseVolume',(f,i,light,id)=>{
+ const container=(id==='cuboid'?['toy chest','parcel','building block']:['fish tank','storage box','drawer'])[i];
+ const a=r(6,19),b=r(3,9),c=r(3,12),v=a*b*c;
+ const visual=cuboid(a,b,f===0?c:'x');
+ return story(`A rectangular ${container} has the measurements shown.`,[
+  ['What is its volume?',v,`Base area = ${a} × ${b} = ${a*b} cm². Multiply by the height of ${c} cm.`,'cm³'],
+  [`Its volume is ${v} cm³. What is its height x?`,c,`Each 1 cm layer holds ${a*b} cm³. Divide ${v} by ${a*b}.`,'cm'],
+  [`Its front face has an area of ${a*c} cm². What is the volume?`,v,`The front is ${a} cm wide, so x = ${a*c} ÷ ${a} = ${c} cm. Multiply the front area by the depth of ${b} cm.`,'cm³']
+ ],f,'Volume is the area of one face times the length perpendicular to it.','',visual);
+});
+vary('rectangle triangleArea',(f,i,light,id)=>{
+ const tri=id==='triangleArea',object=(tri?['flag','sail','pennant']:['poster','carpet','window'])[i];
+ const a=2*r(4,16),b=r(3,14),k=tri?2:1,area=a*b/k;
+ const visual=fig('Base and perpendicular height',line(tri?'M50 145L138 20L310 145Z':'M50 145V20H310V145Z','#d8f5ea')+(tri?line('M138 20V145h11v-11h-11'):'')+labelAt(180,168,f===1?'? cm':a+' cm')+labelAt(tri?168:24,100,f===2?'? cm':b+' cm'),182);
+ const rule=tri?'Double the area before dividing by the known length.':'Divide the area by the known side.';
+ return story(`Look at this ${tri?'triangular':'rectangular'} ${object}.`,[
+  ['What is its area?',area,`${a} × ${b} = ${a*b}.`+(tri?' Halve this for a triangle.':''),'cm²'],
+  [`Its area is ${area} cm². Find the base.`,a,`${a*b} ÷ ${b} = ${a} cm.`,'cm'],
+  [`Its area is ${area} cm². Find the perpendicular height.`,b,`${a*b} ÷ ${a} = ${b} cm.`,'cm']
+ ],f,f===0?'Multiply the base by the perpendicular height first.':rule,'',visual);
+});
+vary('focus-whole packing',(f,i,light,id)=>{
+ const name=(id==='packing'?['wooden blocks','ice cubes','cube-shaped gifts']:['dice','sugar cubes','cube-shaped beads'])[i],k=r(2,7),nx=r(3,8),ny=r(3,7),nz=r(3,8),a=k*nx+(light?0:r(1,k-1)),b=k*ny,c=k*nz,n=nx*ny*nz;
+ const visual=cuboid(a,b,f===1?'x':c);
+ return story(`Pack ${name}, each a cube of side ${k} cm, in straight rows with cube faces parallel to the box. The drawing shows the inside lengths.`,[
+  ['How many whole cubes fit?',n,`Fit ${nx} across, ${ny} deep and ${nz} high. Multiply ${nx} × ${ny} × ${nz}.`,'cubes'],
+  [`What is the least inside height x needed for ${n} cubes?`,c,`Each layer fits ${nx} × ${ny} = ${nx*ny} cubes. You need ${n} ÷ ${nx*ny} = ${nz} layers of ${k} cm.`,'cm'],
+  ['After one full bottom layer is packed, how many more cubes fit?',n-nx*ny,`There are ${nz} layers of ${nx*ny} cubes. Multiply ${nz-1} by ${nx*ny}.`,'cubes']
+ ],f,'Use whole cubes along each edge. Count how many fit in a single layer first.','',visual,'Divide the width and depth by the cube edge. Ignore leftover strips.');
+});
+vary('focus-equal',(f,i,light)=>{
+ const name=['roof frame','tent panel','kite panel'][i],top=r(14,55)*2,z=(180-top)/2;
+ const visual=fig('Isosceles triangle with equal base angles',line('M40 164L180 10L320 164Z','#daf3f1')+labelAt(180,53,f===0?top+'°':f===1?'?':top+'°')+labelAt(79,153,f===0?'z':f===1?z+'°':'x')+labelAt(281,153,f===0?'z':f===1?z+'°':'x'),180);
+ return story(`This ${name} has two equal base angles.`,[
+  ['Find z.',z,`Share ${180-top}° equally between the two base angles.`],
+  ['Find the angle at the top.',top,`Both base angles total 2 × ${z}° = ${2*z}°. Subtract from 180°.`],
+  ['How much do both angles marked x add up to?',2*z,`The base angles together fill the remaining 180° − ${top}°.`]
+ ],f,'The three angles add to 180°.','°',visual,'Identify the pair of equal angles.');
+});
+vary('focus-parity',(f,i,light)=>{
+ const name=['numbered lockers','numbered seats','numbered tickets'][i],n=light?r(6,40):r(105,1420),a=r(0,18)*2+1,b=a+2*n-1;
+ return story(`The ${name} run consecutively from ${a} to an even last number. Add the even labels and the odd labels separately.`,[
+  [`The last is ${b}. How much larger is the even sum?`,n,`There are ${b} − ${a} + 1 = ${n*2} labels. Divide by two to count pairs.`],
+  [`The even sum is ${n} greater. What is the last number?`,b,`${n} pairs need ${n*2} labels. Count from ${a}, so the last is ${a} + ${n*2} − 1.`],
+  [`The even sum is ${n} greater. How many labels are there?`,n*2,`There must be ${n} pairs. Each uses two labels, so multiply by two.`]
+ ],f,'An odd number followed by an even number contributes 1 to the difference.','','','Write the first two pairs side by side.');
+});
+vary('focus-reverse',(f,i,light)=>{
+ const name=['locker codes','bus numbers','race numbers'][i],t=r(1,7),u=r(t+1,9),a=10*t+u,b=10*u+t;
+ return story(`Two two-digit ${name} are reversals of each other.`,[
+  [`Their sum is ${a+b} and their difference is ${b-a}. Find the smaller number.`,a,`Subtract ${b-a} from ${a+b}. Divide the remaining ${2*a} by two.`],
+  [`Their sum is ${a+b} and their difference is ${b-a}. Find the larger number.`,b,`Add ${b-a} to ${a+b}. Divide ${2*b} by two.`],
+  [`The digits add to ${t+u} and differ by ${u-t}. What is the larger number?`,b,`The larger digit is (${t+u} + ${u-t}) ÷ 2 = ${u}. The other is ${t}. Put ${u} first.`]
+ ],f,'Adding a sum and a difference gives twice the larger value.','','','Draw two bars with the extra part marked.');
+});
+vary('change',(f,i)=>{
+ const [where,thing]=[['the bakery','buns'],['a market','pears'],['the tuck shop','drinks']][i];
+ const n=r(3,10),p=25*r(2,11),cost=n*p,pay=500*(Math.floor(cost/500)+1),back=pay-cost;
+ const gb=x=>'£'+(x/100).toFixed(2);
+ return story(`At ${where}, Eva buys ${n} ${thing}.`,[
+  [`Each costs ${gb(p)}. She pays ${gb(pay)}. How much change does she get?`,back/100,`The bill is ${n} × ${gb(p)} = ${gb(cost)}. Subtract it from ${gb(pay)}.`],
+  [`She pays ${gb(pay)} and gets ${gb(back)} back. Each costs the same. How much is one?`,p/100,`She spent ${gb(pay)} − ${gb(back)} = ${gb(cost)}. Divide by ${n}.`],
+  [`Each costs ${gb(p)}. She gets ${gb(back)} change. How much did she hand over?`,pay/100,`Add the cost of ${gb(cost)} to the change of ${gb(back)}.`]
+ ],f,'The amount handed over equals the bill plus the change.','£');
+});
+vary('multiCost',(f,i)=>{
+ const [x,y]=[['pencils','folders'],['postcards','souvenirs'],['rolls','sandwiches']][i];
+ const a=r(2,9),b=r(2,7),p=r(2,9)*10,d=r(2,8),t=(a*p/100+b*d).toFixed(2);
+ return story(`${a} ${x} at ${p}p each are bought with some ${y}.`,[
+  [`There are ${b} ${y} costing £${d} each. Find the total in pounds.`,+t,`The ${x} cost ${a*p}p. Divide by 100 and add £${b*d}.`,'£'],
+  [`The total is £${t}. Each of the ${y} costs £${d}. How many ${y} are there?`,b,`Subtract £${(a*p/100).toFixed(2)} from £${t}, then divide £${b*d} by £${d}.`],
+  [`The total is £${t}. The ${b} ${y} all cost the same. Find the price of one in pounds.`,d,`The ${y} together cost £${t} − £${(a*p/100).toFixed(2)}. Divide by ${b}.`,'£']
+ ],f,'Convert the first cost to pounds. Keep the two costs separate.');
+});
+vary('ratioDifference ratioShare',(f,i,light,id)=>{
+ const [a,b]=(id==='ratioShare'?[['red beads','blue beads'],['daisies','roses'],['bats','balls']]:[['violinists','singers'],['swimmers','runners'],['dogs','cats']])[i];
+ const x=r(2,5),y=x+r(2,6),k=r(3,15),sum=(x+y)*k,diff=(y-x)*k;
+ const clue=id==='ratioShare'?`There are ${sum} altogether.`:`There are ${diff} more ${b} than ${a}.`;
+ const step=(id==='ratioShare'?`${sum} ÷ ${x+y}`:`${diff} ÷ ${y-x}`)+` = ${k} per part.`;
+ return story(`The ratio of ${a} to ${b} is ${x} : ${y}. ${clue}`,[
+  [`How many ${a} are there?`,x*k,step+` Multiply by ${x}.`],
+  [`How many ${b} are there?`,y*k,step+` Multiply by ${y}.`],
+  id==='ratioShare'?[`How many more ${b} than ${a} are there?`,diff,step+` The difference is ${y-x} parts.`]:['How many are there altogether?',sum,step+` Combine all ${x+y} parts.`]
+ ],f,'Draw two bars. Does the clue give the sum or the difference of their lengths?');
+});
+vary('v13-fractionSpend fractionReverse',(f,i,light,id)=>{
+ const [thing,unit]=(id==='fractionReverse'?[['tank','litres'],['silo','kg'],['water cooler','litres']]:[['gift card','£'],['travel pass','£'],['shop voucher','£']])[i];
+ const k=r(4,40),d=choose([3,4,5]),full=k*2*d,left=k*(d-1),used=full-left;
+ const amt=n=>unit==='£'?'£'+n:n+' '+unit;
+ const intro=`First, half of the ${unit==='£'?'credit on':'contents of'} a ${thing} is used. Then 1/${d} of what remains is used.`;
+ return story(intro,[
+  [`The amount left is ${amt(left)}. How much was there at first?`,full,`${left} covers ${d-1} parts. Divide by ${d-1} and multiply by ${2*d}.`],
+  [`The amount left is ${amt(left)}. How much was used in total?`,used,`Each part is ${left} ÷ ${d-1} = ${k}. The two uses take ${d} parts and 1 more.`],
+  [`A total of ${amt(used)} was used. How much is left?`,left,`${used} covers ${d+1} parts. Divide by ${d+1} and multiply by ${d-1}.`]
+ ],f,`Split the starting amount into ${2*d} parts. The first use takes ${d}, the second takes one.`,unit);
+});
+vary('v13-coins',(f,i)=>{
+ const [lo,hi]=[[5,20],[10,50],[2,10]][i],a=r(4,18),b=r(3,15),n=a+b,total=lo*a+hi*b;
+ const step=`All ${lo}p coins would give ${n*lo}p. The extra ${(hi-lo)*b}p divided by ${hi-lo}p gives ${b} larger coins.`;
+ return story(`There are ${n} coins worth ${total}p altogether. Each is worth ${lo}p or ${hi}p.`,[
+  [`How many ${hi}p coins are there?`,b,step],
+  [`How many ${lo}p coins are there?`,a,step+` Subtract this from ${n}.`],
+  [`How much are the ${hi}p coins worth in total, in pence?`,hi*b,step+` Multiply by ${hi}p.`,'p']
+ ],f,'Imagine all the coins have the smaller value. How much extra does each swap add?');
+});
+vary('v13-weightedMean',(f,i)=>{
+ const [one,two]=[['clubs','medals'],['classes','marks'],['teams','points']][i];
+ const a=r(3,12),b=r(3,10),m=r(3,12),n=m+a+b,avg=m+b;
+ return story(`Two ${one} compare ${two}. The first group has ${a} members and the second has ${b}.`,[
+  [`Their means are ${m} and ${n} respectively. Find the combined mean.`,avg,`The totals are ${a*m} and ${b*n}. Add them and divide by ${a+b}.`],
+  [`The overall mean is ${avg}. The first mean is ${m}. Find the second mean.`,n,`Subtract ${a*m} from ${avg*(a+b)}. Divide the remainder by ${b}.`],
+  [`The overall mean is ${avg}. The second mean is ${n}. Find the first mean.`,m,`Subtract ${b*n} from ${avg*(a+b)}. Divide the remainder by ${a}.`]
+ ],f,'Multiply a mean by its group size to find the total.');
+});

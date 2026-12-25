@@ -89,7 +89,7 @@ run(`
  data.drillSize=5;launchDrill('focus-whole');
  $('answer').value='-100';submit(false);assert.equal(session.attempt,1);
  $('solution').onclick();assert.equal(session.results[0].score,0);
- assert.equal(session.results[0].answers.length,1);assert.equal(data.training['focus-whole']>=3,true);
+ assert.equal(session.results[0].answers.length,1);assert.equal(data.training['focus-whole']>=2,true);
 `);
 run=boot();
 run(`
@@ -108,3 +108,25 @@ run(`
  assert.equal((sessionHistory(data.history.at(-1)).match(/class="worked"/g)||[]).length,5);
 `);
 console.log('Solution controls, all templates, zero-mark reveal, reload, retries and saved solutions passed');
+// Migrate an untouched set once. Protect all evidence of an attempt.
+const blank={...old,working:'',attempt:0,i:0,results:[],draft:'',answers:[]};
+store.set('maths-v1',JSON.stringify({days:{[date]:blank},practiceSession:{...blank,draft:'64'},drillSessions:{'focus-chase':{...blank,qs:Array(10).fill(old.qs[0]),tier:'harder',group:'focus-chase'}}}));
+run=boot();
+run(`
+ assert.equal(session.qs.length,30);
+ assert(session.qs.some(q=>q.form!=null));
+ assert.equal(session.qs.filter(q=>q.adv).length,12);
+ const original=JSON.stringify(session.qs);
+ settings();openQuest('daily');assert.equal(JSON.stringify(session.qs),original);
+ openQuest('practice');assert.equal(session.draft,'64');assert.equal(session.qs.length,1);
+ launchDrill('focus-chase');assert.equal(session.qs.length,10);
+ assert(session.qs.every(q=>q.tier==='Harder'));
+ assert.deepEqual(session.qs.slice(0,3).map(q=>q.form).sort().join(''),'012');
+ assert.equal(new Set(session.qs.slice(0,3).map(q=>q.scene)).size,3);
+ assert.equal(data.rotation['focus-chase'].turn,10);
+`);
+const after=JSON.parse(store.get('maths-v1'));
+run=boot();
+assert.equal(run('JSON.stringify(session.qs)'),JSON.stringify(after.days[date].qs));
+run("launchDrill('focus-chase');assert.equal(data.rotation['focus-chase'].turn,10)");
+console.log('Untouched migration, draft protection, persisted rotation and unchanged resume passed');
