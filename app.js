@@ -41,14 +41,23 @@ try{
 data.days??={}; data.history??=[]; data.mistakes??=[];data.config??={count:12,adaptive:true};
 for(let spec of data.custom||[])if(!spec.disabled)registerCustom(spec);
 const rows=s=>(s?.results||[]).filter(Boolean);
-const score=x=>x.score===2?'First try':x.score===1?'Second try':x.skipped?'Skipped':'Missed';
+const score=x=>x.revealed?'Solution viewed':x.score===2?'First try':x.score===1?'Second try':x.skipped?'Skipped':'Missed';
 const skill=x=>byId.get(x.id)?.name||x.skill||topics[x.t]||'Earlier question';
 const pct=n=>n==null?'—':n+'%';
 const bandName=a=>a?'11+':'Year 5–6';
 function save(){
  if(broken)return;
  try{localStorage.setItem(key,JSON.stringify(data))}
- catch{warn('Storage is full or unavailable. Export your progress in Parent settings before leaving.')}
+ catch(err){
+   // Keep scores and active sessions first if storage runs out.
+   if(err.name==='QuotaExceededError'){
+     for(const h of data.history){
+       if(!h.solutions)continue;
+       delete h.solutions;
+       try{localStorage.setItem(key,JSON.stringify(data));return}catch{}
+     }
+   }
+   warn('Storage is full or unavailable. Export your progress in Parent settings before leaving.')}
 }
 function banner(id,title,items){
  for(let btn of document.querySelectorAll('header button')){
@@ -110,9 +119,18 @@ function figure(q){
  }
  return '<figure>'+q.visual+(q.t===7&&!q.visual.includes('<small>')&&!['reflex','mirror'].includes(q.id)?'<small>Diagram not to scale</small>':'')+'</figure>';
 }
+function workedSolution(q){
+ const unit=q.unit&&q.unit!=='£'?(q.unit==='°'?'':' ')+q.unit:'';
+ const steps=[q.h,q.s].filter(Boolean).map(esc);
+ return '<div class="worked"><h3>Solution</h3><ol>'+steps.map(t=>'<li>'+t+'</li>').join('')+'</ol><p>Answer <strong>'+esc(answerText(q.ans,q)+unit)+'</strong></p></div>';
+}
 function feedback(q,x){
- const unit=q.unit&&q.unit!=='£'?' '+q.unit:'';
- return '<div class="feedback '+(x.score?'good':'')+'"><b>'+['Keep practising','Good recovery!','Spot on!'][x.score]+' · '+x.score+'/2</b><p>'+esc(q.s)+'</p><p><b>Answer: '+esc(answerText(q.ans,q)+unit)+'</b></p></div>';
+ const title=x.revealed?'Solution viewed':x.skipped?'Skipped':['Keep practising','Good recovery!','Spot on!'][x.score];
+ return '<div class="feedback '+(x.score?'good':'')+'"><b>'+title+' · '+x.score+'/2</b></div>';
+}
+function solutionControl(q,x){
+ if(!x)return '<div class="reveal"><button id="solution" type="button" aria-describedby="cost">'+icon('book')+'Show solution</button><small id="cost">Ends this question for 0 marks</small></div>';
+ return '<details id="worked" '+(x.score===0?'open':'')+'><summary>View solution</summary>'+workedSolution(q)+'</details>';
 }
 function sidebar(s,q,x){
  const a=report(rows(s)),n=s.qs.length;
@@ -135,18 +153,24 @@ function render(){
  <details ${s.working&&!x?'open':''}><summary>Working space</summary><textarea id="working" rows="3" maxlength="1500" placeholder="Try your calculations here">${esc(s.working)}</textarea></details>
  <div role="status" id="feedback">${x?feedback(q,x):s.attempt?'<div class="feedback"><b>One more try · 1 mark</b><p>'+esc(q.h)+'</p></div>':'<span class="muted">First attempt · 2 marks available</span>'}</div>
  <div class="actions">${x?'<button type="button" class="primary" id="next">'+(s.i===n-1?'See results':'Next question')+'</button>':'<button class="primary" id="check">Check answer</button><button type="button" id="skip">Skip</button>'}</div>
+ ${solutionControl(q,x)}
  </form></section>${sidebar(s,q,x)}</div>`;
  $('watch').onclick=()=>{watchHidden=!watchHidden;try{localStorage.setItem('maths-watch-hidden',watchHidden?'1':'0')}catch{}tick()};
  $('working').oninput=e=>{s.working=e.target.value;save()};
  $('form').oninput=e=>{if(e.target.id==='answer'||e.target.name==='choice'){s.draft=e.target.value;save()}};
  $('form').onsubmit=e=>{e.preventDefault();submit(false)};
  if(x){
+   if(x.revealed)$('worked').scrollIntoView({block:'nearest'});
    $('next').onclick=()=>{s.i++;s.attempt=0;s.answers=[];s.questionSeconds=0;s.working='';s.draft='';save();render();if($('prompt')&&$('prompt').getBoundingClientRect().top<0)$('hero').scrollIntoView()};
-   $('next').focus({preventScroll:true});
- }else{$('skip').onclick=()=>submit(true);startClock()}
+   if(x.revealed)$('worked').querySelector('summary')?.focus({preventScroll:true});else $('next').focus({preventScroll:true});
+ }else{
+   $('skip').onclick=()=>submit(true);
+   $('solution').onclick=()=>{if(session===s&&s.qs[s.i]===q)submit(true,true)};
+   startClock();
+ }
  tick();
 }
-function submit(skip){
+function submit(skip,revealed=false){
  const s=session,q=s.qs[s.i];if(s.results[s.i])return;
  const input=$('answer')?.value??$('form').querySelector(':checked')?.value??'';
  const v=markValue(q,input);
@@ -154,7 +178,7 @@ function submit(skip){
  checkpoint();const ok=!skip&&Math.abs(v-q.ans)<1e-8;
  if(!skip){s.answers.push(input);s.attempt++}
  if(!ok&&!skip&&s.attempt===1){s.draft='';save();render();$('answer')?.focus({preventScroll:true});return}
- const x={tier:q.tier,origin:q.origin,t:q.t,id:q.id,adv:!!q.adv,seconds:s.questionSeconds||0,score:ok?3-s.attempt:0,answers:s.answers.slice(),skipped:skip};
+ const x={tier:q.tier,origin:q.origin,t:q.t,id:q.id,adv:!!q.adv,seconds:s.questionSeconds||0,score:ok?3-s.attempt:0,answers:s.answers.slice(),skipped:skip&&!revealed,revealed};
  s.results[s.i]=x;
  if(mode==='drill')train(s,x);
  const matching=m=>m.id?m.id===q.id:m.t===q.t&&!!m.adv===!!q.adv;
@@ -176,7 +200,7 @@ function breakdown(rs,prev=[]){
  return '<div class="stack"><h2>Where to focus</h2>'+legend()+grid(['Level / topic','First try',...(prev.length?['Change¹']:[]),'Attempts','Retry ✓','Missed','Avg. time'],...list.map(([name,a])=>{
  const before=report(prev.filter(x=>name===(x.tier||bandName(x.adv))||name===topics[x.t]));
  const change=before.n<3||a.n<3?'—':((a.pct>before.pct?'+':'')+(a.pct-before.pct)+' pp');
- return [name,'<b>'+pct(a.pct)+'</b> · '+a.first+'/'+a.n,...(prev.length?[change]:[]),rateBar(a),a.second,a.miss,a.avg==null?'—':a.avg+'s']}))+(prev.length?'<p class="muted">¹ Change in first-try accuracy vs the previous sets, in percentage points. Shown with at least three questions in each group.</p>':'')+'<p class="muted">First try = correct before a retry. Lighter includes a starting clue. Missed includes skips. Small samples can change quickly.</p></div>';
+ return [name,'<b>'+pct(a.pct)+'</b> · '+a.first+'/'+a.n,...(prev.length?[change]:[]),rateBar(a),a.second,a.miss,a.avg==null?'—':a.avg+'s']}))+(prev.length?'<p class="muted">¹ Change in first-try accuracy vs the previous sets, in percentage points. Shown with at least three questions in each group.</p>':'')+'<p class="muted">First try = correct before a retry. Lighter includes a starting clue. Missed includes skips and solutions opened before marking. Small samples can change quickly.</p></div>';
 }
 function focusText(rs){
  let f=focusAreas(rs).slice(0,3);
@@ -186,16 +210,17 @@ function focusText(rs){
 function reviewDetails(s){
  if(!s?.qs)return '';
  const list=s.qs.map((q,i)=>{
-   const x=s.results[i];if(!x||x.score===2&&!(x.seconds>60))return '';
-   return '<details><summary>Q'+(i+1)+' · '+esc(skill(q))+' · '+score(x)+'</summary><p>'+esc(q.q)+'</p>'+figure(q)+(x.answers?.length?'<p>Your attempts: '+x.answers.map(esc).join(' · ')+'</p>':'')+feedback(q,x)+'</details>';
+   const x=s.results[i];if(!x)return '';
+   return '<details><summary>Q'+(i+1)+' · '+esc(skill(q))+' · '+score(x)+'</summary><p>'+esc(q.q)+'</p>'+figure(q)+(x.answers?.length?'<p>Your attempts: '+x.answers.map(esc).join(' · ')+'</p>':'')+workedSolution(q)+'</details>';
  }).join('');
- return list?'<div class="history"><h3>Check your working</h3>'+list+'</div>':'';
+ return list?'<div class="history"><h3>Solutions for every question</h3>'+list+'</div>':'';
 }
 function finish(){
  const s=session,rs=rows(s),a=report(rs);
  if(!s.finished){
    s.finished=true;
-   data.history.push({date:s.date||day(),mode,group:s.group,total:s.qs.length,score:a.score,first:a.first,second:a.second,seconds:s.seconds,results:s.results});
+   const solutions=mode==='daily'?undefined:s.qs.map(({q,h,s,unit,ans,correct,t,id,visual})=>({q,h,s,unit,ans,correct,t,id,visual}));
+   data.history.push({solutions,date:s.date||day(),mode,group:s.group,total:s.qs.length,score:a.score,first:a.first,second:a.second,seconds:s.seconds,results:s.results});
    // Keep the user's daily questions for worked reviews. Remove only redundant completed-session fields.
    s.working='';s.draft='';save();
  }
@@ -226,7 +251,7 @@ function streak(){
  return n;
 }
 function sessionHistory(h){
- const s=h.mode==='daily'?data.days[h.date]:null;
+ const s=h.mode==='daily'?data.days[h.date]:h.solutions?{qs:h.solutions,results:h.results}:null;
  const details=rows(h).map((x,i)=>['Q'+(i+1),esc(skill(x)),x.tier||bandName(x.adv),score(x),x.seconds==null?'—':x.seconds+'s',x.answers?.map(esc).join(' · ')||'—']);
  return '<div class="stack"><h2>'+esc(h.date)+' · '+esc(h.group?groupName(h.group):h.mode)+'</h2>'+grid(['No.','Skill','Level','Result','Time','Answers'],...details)+reviewDetails(s)+'</div>';
 }
@@ -373,8 +398,11 @@ function showDrillStats(id){historyMode=id;band='all';stats();window.scrollTo?.(
 function drillFilter(){return historyMode==='drill'||historyMode==='mixed'||historyMode.startsWith('focus-')}
 
 function paceNote(rs){
+ const reads=rs.filter(x=>x.revealed).length;
+ const note=reads?'<p class="muted">Solutions viewed before marking · '+reads+' (included in missed)</p>':'';
+
  const slow=rs.filter(x=>x.score===2&&x.seconds>60);
- return slow.length?'<div class="focus"><b>Correct first time · over 60 seconds ('+slow.length+')</b><p>'+[...new Set(slow.map(x=>esc(skill(x))))].join(' · ')+'</p><p>Keep the marks. Try these again for speed.</p></div>':'';
+ return note+(slow.length?'<div class="focus"><b>Correct first time · over 60 seconds ('+slow.length+')</b><p>'+[...new Set(slow.map(x=>esc(skill(x))))].join(' · ')+'</p><p>Keep the marks. Try these again for speed.</p></div>':'');
 }
 function dailyErrors(){
  const scores=new Map();

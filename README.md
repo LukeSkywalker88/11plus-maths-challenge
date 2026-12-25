@@ -1,4 +1,4 @@
-# Maths Quest 1.5.0
+# Maths Quest 1.5.1
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -34,3 +34,7 @@ The tests cover the template bank and five level mixes, independent calculations
 Select Revision → Start weak spots. Each block of five includes four paper-style variants and one fresh question from a previously missed Daily Quest skill. With no available corrections the full set uses paper skills. Scores and queues use local records on this origin. There is no image upload service. Extend the bank with drill(topicIndex, stableSlug, label, light => item(...)) and add a first step in starters. Keep personal photos out of the repository.
 
 The default set alternates guided Lighter and independent Harder paper questions. Choose a single difficulty or a single skill for focused practice. Daily corrections retain their original difficulty. Settings apply to new sets. A first-try answer over 60 seconds keeps both marks. A slow or unsuccessful paper skill can return after at least two intervening questions, with new values. Successful quick answers reduce its future priority. The progress filters separate guided and independent performance. Review mistakes only opens the previous general review queue including Practice mistakes.
+
+## Worked solutions
+
+Show solution closes an unmarked question immediately for 0/2, including during a retry. It is recorded as Solution viewed and counts towards weak skills. View solution after marking leaves points unchanged. The end screen lists every worked solution. Progress → Full set uses stored daily questions and saves worked examples for other sets completed from 1.5.1 onwards. If local storage fills, older non-daily solution copies may expire to preserve scores and current work.

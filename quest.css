@@ -158,3 +158,14 @@ td,th{padding:9px 6px}
 .drillCard[data-group=mixed]{background:#115b4b;color:white;border-color:#0c463b;font-size:1.2rem;border-radius:20px;padding:22px}
 .drillCard[data-group=mixed] :is(svg,.muted){color:#fff6ca}
 #review[hidden]{display:none}
+.reveal{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin-top:20px;border-top:1px solid var(--line);padding-top:15px}
+.reveal button{background:#fff7e5;color:#834100;border-color:#efcf91}
+.reveal small{color:#824811;font-size:.9rem}
+#worked summary{color:var(--green);padding:8px 0}
+.worked{background:#edf9f3;border-radius:16px;padding:16px 20px;margin:12px 0;overflow-wrap:anywhere}
+.worked h3,.worked strong{color:#10583e}
+.worked ol{padding-left:1.5em;margin:10px 0 14px}
+.worked li{padding:3px 0 3px 5px}
+.worked li::marker{font-weight:bold;color:var(--green)}
+.worked p{border-top:1px solid #bddfcf;padding-top:9px}
+.worked strong{margin-left:8px;font-size:1.2em}

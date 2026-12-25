@@ -71,3 +71,40 @@ run(`
  data.tier='harder';launchDrill('mixed');assert(session.qs.every(q=>q.tier==='Harder'&&!q.guide));
 `);
 console.log('Revision mix, speed, spaced retries, filters, daily recovery and reload passed');
+run(`
+ for(const b of [...bank,...drills]){
+   const q=build(b),html=workedSolution(q);
+   assert(q.h&&q.s&&html.includes(esc(answerText(q.ans,q)))&&!/undefined|NaN/.test(html),b.id);
+ }
+ for(const modeName of ['daily','practice','review','drill']){
+   const q=build(byId.get('multiply'));
+   const s={date:day(),i:0,qs:[q],results:[],seconds:0,questionSeconds:0,attempt:0,answers:[],group:modeName==='drill'?'mixed':undefined};
+   mode=modeName;session=s;render();
+   assert(view.innerHTML.includes('Show solution'));
+   $('answer').value=String(q.ans);$('solution').onclick();
+   assert.equal(s.results[0].score,0);assert(s.results[0].revealed&&!s.results[0].skipped);
+   assert(view.innerHTML.includes('Solution viewed'));assert(view.innerHTML.includes('id="worked" open'));
+   submit(false);assert.equal(s.results[0].score,0);
+ }
+ data.drillSize=5;launchDrill('focus-whole');
+ $('answer').value='-100';submit(false);assert.equal(session.attempt,1);
+ $('solution').onclick();assert.equal(session.results[0].score,0);
+ assert.equal(session.results[0].answers.length,1);assert.equal(data.training['focus-whole']>=3,true);
+`);
+run=boot();
+run(`
+ launchDrill('focus-whole');assert.equal(session.results[0].score,0);
+ assert(session.results[0].revealed);assert(view.innerHTML.includes('Solution viewed'));
+ $('next').onclick();
+ for(let i=1;i<5;i++){
+   let q=session.qs[i];
+   if(i===1){$('answer').value='-1';submit(false)}
+   $('answer').value=answerText(q.ans,q);submit(false);
+   assert(view.innerHTML.includes('View solution'));
+   assert.equal(session.results[i].score,i===1?1:2);$('next').onclick();
+ }
+ assert.equal(data.history.at(-1).score,7);
+ assert.equal((reviewDetails(session).match(/class="worked"/g)||[]).length,5);
+ assert.equal((sessionHistory(data.history.at(-1)).match(/class="worked"/g)||[]).length,5);
+`);
+console.log('Solution controls, all templates, zero-mark reveal, reload, retries and saved solutions passed');

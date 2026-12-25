@@ -24,11 +24,11 @@ if(id==='order')n=(a+b)*c+r(5,120);
 if(id==='tickets')a=b+r(2,12);
 const pc=5*r(2,15);
 switch(id){
-case 'multiply':p('Calculate '+(n*3)+' × '+(a+10),n*3*(a+10),'Use partitioning.',n*3+' × '+(a+10));break;
-case 'divide':p('Calculate '+(n*a*3)+' ÷ '+(a*3),n,'Use long division.',n*a*3+' ÷ '+a*3);break;
+case 'multiply':p('Calculate '+(n*3)+' × '+(a+10),n*3*(a+10),'Split the second number into tens and ones.',n*3+' × '+(a+10-a%10)+' = '+n*3*(a+10-a%10)+'. Add '+n*3+' × '+a%10+' = '+n*3*(a%10)+'.');break;
+case 'divide':p('Calculate '+(n*a*3)+' ÷ '+(a*3),n,'Count groups of '+a*3+', starting with tens of groups.',n-n%10+' groups use '+(n-n%10)*a*3+'. The remaining '+n%10*a*3+' makes '+n%10+' more groups.');break;
 case 'order':p('Calculate '+n+' − ('+a+' + '+b+') × '+c,n-(a+b)*c,'Brackets, then multiplication.',n+' − '+(a+b)*c);break;
 case 'negative':p('The temperature is −'+a+'°C. It rises by '+b+'°C and falls by '+c+'°C. Find the final temperature.',-a+b-c,'Use a number line.','−'+a+' + '+b+' − '+c,'°C');break;
-case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math.round(n/100)*100,'Look at the tens digit.','Round to the nearest hundred.');break;}
+case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math.round(n/100)*100,'Look at the tens digit.','The tens digit is '+c+', so round '+(c>=5?'up':'down')+' to the '+(c>=5?'next':'lower')+' hundred.');break;}
 case 'inverse':p('Find the missing number: □ × '+a+' − '+b+' = '+(a*c-b),c,'Add then divide.','('+ (a*c-b)+' + '+b+') ÷ '+a);break;
 case 'fractionOf':p('Find '+(b-1)+'/'+b+' of '+a*b*3,a*3*(b-1),'Divide then multiply.',a*b*3+' ÷ '+b+' × '+(b-1));break;
 case 'fractionAdd':p('Calculate 2/'+a+' + 1/'+b,2/a+1/b,'Find a common denominator.','('+2*b+' + '+a+')/'+(a*b));break;
@@ -36,8 +36,8 @@ case 'fractionSubtract':p('Calculate (1 + 1/'+a+') − 2/'+b,1+1/a-2/b,'Convert 
 case 'multiplyFraction':p('Calculate 2/'+a+' × 3/'+b,6/(a*b),'Multiply numerators and denominators.','6/'+(a*b));break;
 case 'decimalAdd':p('Calculate '+(n/10).toFixed(1)+' − '+(a/100).toFixed(2),(n*10-a)/100,'Align decimal points.','Subtract '+a+' hundredths from '+n*10+' hundredths.');break;
 case 'decimalMultiply':p('Calculate '+(n/10).toFixed(1)+' × '+(b/10).toFixed(1),n*b/100,'Multiply integers, then divide by 100.',n+' × '+b+' ÷ 100');break;
-case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',(a*10+b+(c>=5?1:0))/10,'Look at the hundredths digit.','Round the tenths digit.');break;
-case 'missingDecimal':p('Find the missing number: □ × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Multiply both values by 10 before dividing.');break;
+case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',(a*10+b+(c>=5?1:0))/10,'Look at the hundredths digit.','The hundredths digit is '+c+'. '+(c>=5?'Add one tenth to ':'Keep ')+(a+b/10).toFixed(1)+'.');break;
+case 'missingDecimal':p('Find the missing number: □ × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Divide '+(a*b/100).toFixed(2)+' by 0.'+b+'. Scale both by 10 to get '+a*b/10+' ÷ '+b+'.');break;
 case 'decimalDivide':p('Calculate '+(a*b*c/100).toFixed(2)+' ÷ '+(b/10).toFixed(1),a*c/10,'Multiply both by 10.','Divide '+a*b*c+' by '+b+' then by 10.');break;
 case 'percent':p('Find '+pc+'% of '+a*20,a*pc/5,'Find 5% first.',a*20+' × '+pc+' ÷ 100');break;
 case 'increase':p('Increase £'+a*2+' by '+pc+'%.',a*2*(100+pc)/100,'Add the increase to the starting price.',a*2+' × '+(100+pc)+' ÷ 100','£');break;
@@ -48,33 +48,33 @@ case 'recipe':if(b===c)return null;p('A recipe for '+b+' people uses '+b*a*10+' 
 case 'equation':p('Solve '+a+'x − '+b+' = '+(a*c-b),c,'Add the constant then divide.','x = '+a*c+' ÷ '+a);break;
 case 'expression':p('If x = '+a+', evaluate 3(x + '+b+').',3*(a+b),'Brackets first.','3 × '+(a+b));break;
 case 'equationFraction':p('Solve x/'+b+' + '+c+' = '+(a+c),a*b,'Subtract then multiply.','x/'+b+' = '+a);break;
-case 'hcf':p('Find the HCF of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','Largest common factor = '+gcd(a*c,b*c));break;
-case 'lcm':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples.','Product ÷ HCF');break;
-case 'divisibility':p('Find the smallest multiple of '+b+' greater than '+(a*b+c)+'.',(Math.floor((a*b+c)/b)+1)*b,'Find the next multiple.','Divide, round down, add one, multiply.');break;
+case 'hcf':p('Find the HCF of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','The numbers that divide both exactly are '+Array.from({length:Math.min(a,b)*c},(_,i)=>i+1).filter(v=>a*c%v===0&&b*c%v===0).join(', ')+'. Pick the largest.');break;
+case 'lcm':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples.','Their highest common factor is '+gcd(a,b)+'. Divide the product by it, '+a*b+' ÷ '+gcd(a,b)+'.');break;
+case 'divisibility':p('Find the smallest multiple of '+b+' greater than '+(a*b+c)+'.',(Math.floor((a*b+c)/b)+1)*b,'Find the next multiple.','The last multiple at or below '+(a*b+c)+' is '+Math.floor((a*b+c)/b)*b+'. Add '+b+' once more.');break;
 case 'triangleArea':p('Find the area of the triangle.',a*b,'Half base × perpendicular height.',2*a+' × '+b+' ÷ 2','cm²');visual=svg('<path d="M30 155L120 25L280 155Z" '+shape+'/><path d="M120 25V155H132V143H120" fill="none" stroke="#172554" stroke-dasharray="4"/>'+label(130,180,2*a+' cm')+label(130,95,b+' cm'));break;
 case 'rectangle':p('Find the missing width of the rectangle.',b,'Area divided by length.',a*b+' ÷ '+a,'cm');visual=svg('<rect x="45" y="35" width="220" height="120" '+sh+'/>'+l(125,25,a+' cm')+l(110,100,a*b+' cm²')+l(275,100,'?'));break;
 case 'angles':{let x=a*4+20,y=b*5+15;p('Find angle x.',180-x-y,'Triangle angles total 180°.', '180 − '+x+' − '+y,'°');visual=svg('<path d="M30 165L120 25L285 165Z" '+shape+'/>'+label(60,150,x+'°')+label(220,150,y+'°')+label(120,55,'x'));break;}
 case 'straightAngle':p('Find angle x.',180-a*5-b*5,'Angles on a straight line total 180°.', '180 − '+a*5+' − '+b*5,'°');visual=svg('<path d="M20 160H300M160 160L85 35M160 160L235 35" fill="none" stroke="#4338ca" stroke-width="3"/>'+l(65,145,a*5+'°')+l(155,100,'x')+l(225,145,b*5+'°'));break;
-case 'convert':p('Convert '+a+'.'+b+' litres to millilitres.',a*1000+b*100,'1 litre = 1000 ml.','Multiply by 1000.','ml');break;
-case 'mass':p('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'Multiply by 1000.','1 kg = 1000 g.','g');break;
-case 'distance':p('A car travels at '+a*10+' km/h for '+b*6+' minutes. Find the distance.',a*b,'Convert minutes to hours.','Speed × time in hours.','km');break;
-case 'mean':p('The mean of four numbers is '+(a+b)+'. Three numbers are '+a+', '+(a+b)+', '+(a+b+c)+'. Find the fourth.',a+2*b-c,'Find the total of all four.','4 × '+(a+b)+' − sum of known numbers.');break;
+case 'convert':p('Convert '+a+'.'+b+' litres to millilitres.',a*1000+b*100,'1 litre = 1000 ml.',a+'.'+b+' × 1,000 = '+a*1000+' + '+b*100+'.','ml');break;
+case 'mass':p('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'Multiply by 1000.',a+' kg gives '+a*1000+' g and 0.'+b+' kg adds '+b*100+' g.','g');break;
+case 'distance':p('A car travels at '+a*10+' km/h for '+b*6+' minutes. Find the distance.',a*b,'Convert minutes to hours.',b*6+' ÷ 60 = '+b/10+' hours. Multiply '+a*10+' km/h by '+b/10+' hours.','km');break;
+case 'mean':p('The mean of four numbers is '+(a+b)+'. Three numbers are '+a+', '+(a+b)+', '+(a+b+c)+'. Find the fourth.',a+2*b-c,'Find the total of all four.','The total is 4 × '+(a+b)+' = '+4*(a+b)+'. The known numbers add to '+(3*a+2*b+c)+'. Subtract this from the total.');break;
 case 'range':p('Find the range: '+a+', '+(a+b)+', '+(a+c)+', '+(a+b+c),b+c,'Largest minus smallest.','Subtract '+a+' from '+(a+b+c));break;
-case 'missingMean':p('Five numbers have mean '+a+'. Four numbers are '+(a-1)+', '+a+', '+(a+1)+', '+(a+2)+'. Find the fifth.',a-2,'Total is five times the mean.','Subtract the four known numbers.');break;
-case 'change':p('Buy '+a+' items costing £'+(b+.75).toFixed(2)+' each. Pay £'+(a*(b+1)+10)+'. Find change.',a*.25+10,'Multiply price by quantity.','Payment minus total cost.','£');break;
-case 'multiCost':p('Buy '+a+' pens at '+b*10+'p each and '+c+' notebooks at £'+d+' each. Find total cost in pounds.',a*b/10+c*d,'Convert pence to pounds.','Pens plus notebooks.','£');break;
-case 'tickets':p('Adult tickets cost £'+a+' and child tickets £'+b+'. Find the cost for '+c+' adults and '+(c+1)+' children.',a*c+b*(c+1),'Calculate each group separately.','Add both totals.','£');break;
-case 'discountCost':p('Buy '+b+' items priced £'+a*4+' each with a 25% discount. Find total cost.',a*3*b,'Pay 75% of total.','Multiply quantity by price and 0.75.','£');break;
+case 'missingMean':p('Five numbers have mean '+a+'. Four numbers are '+(a-1)+', '+a+', '+(a+1)+', '+(a+2)+'. Find the fifth.',a-2,'Total is five times the mean.','All five add to '+5*a+'. The four shown add to '+(4*a+2)+'. Subtract to find the missing number.');break;
+case 'change':p('Buy '+a+' items costing £'+(b+.75).toFixed(2)+' each. Pay £'+(a*(b+1)+10)+'. Find change.',a*.25+10,'Multiply price by quantity.','Cost = '+a+' × £'+(b+.75).toFixed(2)+' = £'+(a*(b+.75)).toFixed(2)+'. Subtract this from £'+(a*(b+1)+10)+'.','£');break;
+case 'multiCost':p('Buy '+a+' pens at '+b*10+'p each and '+c+' notebooks at £'+d+' each. Find total cost in pounds.',a*b/10+c*d,'Convert pence to pounds.','Pens cost '+a*b*10+'p = £'+(a*b/10).toFixed(2)+'. Add '+c+' × £'+d+' = £'+c*d+' for notebooks.','£');break;
+case 'tickets':p('Adult tickets cost £'+a+' and child tickets £'+b+'. Find the cost for '+c+' adults and '+(c+1)+' children.',a*c+b*(c+1),'Calculate each group separately.','Adults cost '+c+' × £'+a+' = £'+c*a+'. Children cost '+(c+1)+' × £'+b+' = £'+(c+1)*b+'. Add both totals.','£');break;
+case 'discountCost':p('Buy '+b+' items priced £'+a*4+' each with a 25% discount. Find total cost.',a*3*b,'Pay 75% of total.','Before the discount, '+b+' × £'+a*4+' = £'+b*a*4+'. Subtract one quarter, £'+a*b+'.','£');break;
 case 'reverse':p('I triple a number, subtract '+b+', then double the result to get '+2*(3*a-b)+'. Find the number.',a,'Reverse the operations.','Divide by 2, add '+b+', divide by 3.');break;
-case 'odd':p('Three consecutive odd numbers have middle number '+(2*a+1)+'. Find their sum.',3*(2*a+1),'The other two differ by 2.','Three times the middle number.');break;
+case 'odd':p('Three consecutive odd numbers have middle number '+(2*a+1)+'. Find their sum.',3*(2*a+1),'The other two differ by 2.','Add '+(2*a-1)+', '+(2*a+1)+' and '+(2*a+3)+'. This is three times the middle number.');break;
 case 'probability':p('A bag contains '+a+' red, '+b+' blue and '+c+' green counters. Find the probability of not choosing red.',(b+c)/(a+b+c),'Count blue and green.','('+b+' + '+c+')/'+(a+b+c));break;
 case 'fractionReverse':p('A tank is 5/6 full. After '+a*3+' litres are removed, it is 1/2 full. What is its full capacity?',a*9,'The difference is one third.','Multiply '+a*3+' by 3.','litres');break;
 case 'reversePercent':p('After a 25% discount, a jacket costs £'+a*15+'. Find the original price.',a*20,'The sale price is 75%.',a*15+' ÷ 0.75','£');break;
 case 'ratioDifference':p('Two amounts are in ratio 3:5 and differ by £'+2*a+'. Find the larger amount.',5*a,'Two parts equal the difference.','One part = '+a+'; multiply by 5.','£');break;
 case 'bothSides':p('Solve '+a+'x + '+b+' = '+(a-2)+'x + '+(b+2*c),c,'Collect x terms.','2x = '+2*c);break;
-case 'sequence':p('The gaps increase by the same amount. Find the next term: '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c),a+4*b+6*c,'Look at the differences.','Differences increase by '+c+' each time.');break;
+case 'sequence':p('The gaps increase by the same amount. Find the next term: '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c),a+4*b+6*c,'Look at the differences.','The gaps are '+b+', '+(b+c)+' and '+(b+2*c)+'. Add the next gap, '+(b+3*c)+', to '+(a+3*b+3*c)+'.');break;
 case 'composite':p('Find the area of the L-shaped figure.',(a+b)*(c+d)-b*d,'Subtract the missing rectangle.','('+a+' + '+b+') × ('+c+' + '+d+') − '+b+' × '+d,'cm²');visual=svg('<path d="M59 35H270V95H160V165H59Z" '+shape+'/>'+label(125,25,(a+b)+' cm')+label(7,105,(c+d)+' cm')+label(80,185,a+' cm')+label(168,88,b+' cm')+label(166,140,d+' cm'));break;
-case 'handshakes':p(a+' people each shake hands with every other person once. How many handshakes?',a*(a-1)/2,'Each pair is counted twice.','n × (n − 1) ÷ 2');break;
+case 'handshakes':p(a+' people each shake hands with every other person once. How many handshakes?',a*(a-1)/2,'Each pair is counted twice.','Each of the '+a+' people meets '+(a-1)+' others. Count each handshake once by halving '+a*(a-1)+'.');break;
 }
 return item(q,ans,h,s,unit,visual);
 }
@@ -139,15 +139,15 @@ add13(1,'fractionSpend',true,(a,b,c)=>P13('You spend half your money, then one q
 add13(3,'doubleChange',true,(a,b,c)=>P13('A price increases by 20%, then falls by 25% of the increased price. The final price is £'+9*a*b+'. Find the original price.',10*a*b,'The final price is 1.2 × 0.75 = 0.9 of the original.',9*a*b+' ÷ 0.9','£'));
 add13(3,'doubleDiscount',true,(a,b,c)=>P13('An item costs £'+20*a*b+'. It is discounted by 10%, then by a further 20%. How much money is saved altogether?',20*a*b*.28,'The remaining fraction is 0.9 × 0.8 = 0.72.',20*a*b+' × 0.28','£'));
 add13(4,'ratioRestore',false,(a,b,c)=>P13('Juice and water are mixed 2:5 to make '+7*a*b+' ml. Then '+2*c+' ml of juice is added. How much water must be added to restore the ratio?',5*c,'For every two parts juice add five parts water.',2*c+' × 5 ÷ 2','ml'));
-add13(4,'ratioSwitch',false,(a,b,c)=>P13('Red and blue counters are in ratio 3:5. There are '+8*a*b+' counters. '+a+' blue counters are replaced by red ones. How many blue counters remain?',5*a*b-a,'Find the initial blue count.',5*a*b+' − '+a));
-add13(5,'coins',false,(a,b,c)=>P13('A purse contains '+(a+b)+' coins, all 10p or 20p. Their total value is '+(10*a+20*b)+'p. How many 20p coins are there?',b,'Assume initially all coins are 10p.',10*b+' ÷ 10'));
+add13(4,'ratioSwitch',false,(a,b,c)=>P13('Red and blue counters are in ratio 3:5. There are '+8*a*b+' counters. '+a+' blue counters are replaced by red ones. How many blue counters remain?',5*a*b-a,'Blue counters make up 5 of the 8 equal parts.',8*a*b+' ÷ 8 × 5 = '+5*a*b+' blue counters. Remove '+a+'.'));
+add13(5,'coins',false,(a,b,c)=>P13('A purse contains '+(a+b)+' coins, all 10p or 20p. Their total value is '+(10*a+20*b)+'p. How many 20p coins are there?',b,'Imagine all the coins are 10p.',(a+b)+' × 10p = '+10*(a+b)+'p. The extra '+10*b+'p comes from the 20p coins. Each adds 10p, so divide by 10.'));
 add13(6,'rows',false,(a,b,c)=>P13('Four rows contain '+(4*a+6*b)+' flowers. Each row has '+b+' more than the preceding row. How many are in the first row?',a,'The extra flowers are 0, 1, 2 and 3 times the difference.','('+(4*a+6*b)+' − '+6*b+') ÷ 4'));
-add13(9,'weightedMean',true,(a,b,c)=>P13('The mean score of '+a+' pupils is '+b+'. Another '+c+' pupils each score '+(b+4)+'. Find the new overall mean as a fraction or decimal.',(a*b+c*(b+4))/(a+c),'Combine total scores, not group means.',(a*b+c*(b+4))+' ÷ '+(a+c)));
+add13(9,'weightedMean',true,(a,b,c)=>P13('The mean score of '+a+' pupils is '+b+'. Another '+c+' pupils each score '+(b+4)+'. Find the new overall mean as a fraction or decimal.',(a*b+c*(b+4))/(a+c),'Find the total score for each group.',a+' × '+b+' + '+c+' × '+(b+4)+' = '+(a*b+c*(b+4))+'. Divide by all '+(a+c)+' pupils.'));
 add13(10,'bulk',false,(a,b,c)=>P13('A shop offers buy 3 get 1 free on pencils costing '+c+'p each. Find the minimum cost of '+(4*a+b)+' pencils.',(4*a+b-Math.floor((4*a+b)/4))*c,'Every complete group of four contains one free pencil.',(4*a+b-Math.floor((4*a+b)/4))+' × '+c,'p'));
 add13(10,'budget',false,(a,b,c)=>P13('A class has £'+5*a*b+' for a trip. Transport costs £'+2*a*b+' and each of '+a+' pupils needs a £'+b+' ticket. How much is left?',2*a*b,'Subtract both expenses.',5*a*b+' − '+2*a*b+' − '+a*b,'£'));
 add13(10,'flow',false,(a,b,c)=>P13('A tank contains '+a*b+' litres. Water flows in at '+(b+c)+' litres per minute and out at '+c+' litres per minute. How much is in the tank after '+a+' minutes, assuming sufficient capacity?',2*a*b,'Find the net flow, then multiply by time.',a*b+' + '+a+' × '+b,'litres'));
 add13(11,'teams',false,(a,b,c)=>P13('A club has '+a+' girls and '+b+' boys. A team has one girl and one boy. Exactly '+c+' distinct pairs are forbidden. How many teams are possible?',a*b-c,'Multiply choices, then subtract the forbidden pairs.',a*b+' − '+c));
-add13(5,'digitEquation',false,(a,b,c)=>{let x=a%9+1,y=b%10;return P13('A two-digit number has digits summing to '+(x+y)+'. Its tens digit minus its units digit equals '+(x-y)+'. Find the number.',10*x+y,'Add the sum and difference to find twice the tens digit.','Tens '+x+', units '+y)});
+add13(5,'digitEquation',false,(a,b,c)=>{let x=a%9+1,y=b%10;return P13('A two-digit number has digits summing to '+(x+y)+'. Its tens digit minus its units digit equals '+(x-y)+'. Find the number.',10*x+y,'Add the sum and difference to find twice the tens digit.','Twice the tens digit is '+(x+y)+' + ('+(x-y)+') = '+2*x+'. Halve it to get '+x+', then subtract '+x+' from '+(x+y)+' to get '+y+' units.')});
 
 // Paper-style tasks. Each builder generates the givens, working and diagram together.
 const choose = xs => xs[r(0,xs.length-1)];
@@ -205,7 +205,7 @@ register(7,'reflex','Moving clock hands',true,()=>{
   const hr=r(1,11),min=r(1,11)*5,H=30*hr+min/2,M=6*min,d=Math.abs(H-M);
   const pos=(deg,len)=>[180+len*Math.sin(deg*Math.PI/180),100-len*Math.cos(deg*Math.PI/180)];
   const hand=(a,len,w)=>line('M180 100L'+pos(a,len).join(' '),'none','#255051',w);
-  return item('At '+hr+':'+String(min).padStart(2,'0')+', what is the larger angle between the clock hands?',Math.max(d,360-d),'The short hand moves half a degree each minute.','From 12, the hands turn '+H+'° and '+M+'°. Their difference is '+d+'°. Compare it with '+(360-d)+'°.','°',fig('Clock showing '+hr+' hours '+min+' minutes','<circle cx="180" cy="100" r="96" fill="#effbf5" stroke="#266d65"/>'+seq(12,i=>{let [x,y]=pos(30*(i+1),78);return labelAt(x,y+5,i+1)}).join('')+hand(H,46,6)+hand(M,66,3)));
+  return item('At '+hr+':'+String(min).padStart(2,'0')+', what is the larger angle between the clock hands?',Math.max(d,360-d),'The short hand moves half a degree each minute.','Hour hand = '+hr+' × 30° + '+min+' × 0.5° = '+H+'°. Minute hand = '+min+' × 6° = '+M+'°. Compare the gap of '+d+'° with 360° − '+d+'° = '+(360-d)+'°.','°',fig('Clock showing '+hr+' hours '+min+' minutes','<circle cx="180" cy="100" r="96" fill="#effbf5" stroke="#266d65"/>'+seq(12,i=>{let [x,y]=pos(30*(i+1),78);return labelAt(x,y+5,i+1)}).join('')+hand(H,46,6)+hand(M,66,3)));
 },'shape');
 register(8,'connections','Timetable planning',true,()=>{
   const walk=r(4,14),end=r(3,12),start=r(455,595),wait=r(7,14),travel=r(23,37);
@@ -492,7 +492,7 @@ drill(5,'reverse','Reversed digits',()=>{
 });
 drill(5,'machines','Two number machines',light=>{
  const m=light?2:r(2,4),d=light?2:r(2,4),k=r(3,16),n=k*d,gap=(m*d-1)*k,a=r(2,gap-2),b=gap-a;
- return item('Two machines start with the same number. One multiplies it by '+m+' then subtracts '+a+'. The other divides it by '+d+' then adds '+b+'. Both give the same result. Find the starting number.',n,'Call the starting number x. Multiply both outputs by '+d+' to remove the division.','The gap before adding or subtracting is '+gap+'. This is '+(m*d-1)+' shares, each worth '+k+'. The start is '+d+' shares. Both answers are '+(k+b)+'.');
+ return item('Two machines start with the same number. One multiplies it by '+m+' then subtracts '+a+'. The other divides it by '+d+' then adds '+b+'. Both give the same result. Find the starting number.',n,'Call the starting number x. Multiply both outputs by '+d+' to remove the division.','Split the start into '+d+' shares. The first machine has '+m*d+' shares before subtracting and the second has 1 before adding. The gap is '+a+' + '+b+' = '+gap+'. Divide by '+(m*d-1)+' to get '+k+' per share, then multiply by '+d+'.');
 });
 drill(3,'balance','Reverse percentages',light=>{
  const p=choose(light?[10,20,25,50]:[15,30,35,40,45,60,75]),k=r(2,32),left=k*(100-p);
@@ -553,7 +553,7 @@ drill(7,'planP','Stepped perimeters',()=>station(false));
 drill(7,'planA','Stepped areas',()=>station(true));
 drill(8,'whole','Packing whole cubes',light=>{
  const k=r(3,7),dims=[r(3,6)*k+(light?0:r(1,k-1)),r(3,8)*k,r(3,7)*k],counts=dims.map(x=>Math.floor(x/k));
- return item('How many '+k+' cm cubes fit in this box in straight rows, with faces parallel to the sides?',counts.reduce((a,b)=>a*b),'Count whole cubes along each edge separately.','Divide each length by '+k+' and discard any leftover centimetres. Multiply '+counts.join(' × ')+'.','cubes',cuboid(...dims));
+ return item('How many '+k+' cm cubes fit in this box in straight rows, with faces parallel to the sides?',counts.reduce((a,b)=>a*b),'Count whole cubes along each edge separately.',dims.map((v,i)=>v+' ÷ '+k+' fits '+counts[i]+(v%k?' with '+v%k+' cm left':' exactly')).join('. ')+'. Multiply '+counts.join(' × ')+'.','cubes',cuboid(...dims));
 });
 drill(5,'input','Two-input rules',light=>{
  const a=r(3,12),b=r(8,18),k=r(1,3),v=a*(b-k);if(b===15)return null;
