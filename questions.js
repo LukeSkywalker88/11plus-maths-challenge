@@ -1,233 +1,684 @@
 const topics=['Arithmetic','Fractions','Decimals','Percentages','Ratio & Proportion','Algebra','Number Properties','Geometry & Angles','Measurement & Time','Statistics','Word Problems','Reasoning'];
-const counts=[5,4,3,3,3,3,3,4,3,2,4,3];
 const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 function parseAnswer(raw,unit){let x=raw.trim().replace(/−/g,'-').replace(/,/g,'');if(unit==='£')x=x.replace(/^£\s*/,'');else if(unit)x=x.replace(new RegExp('\\s*'+unit.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')+'$','i'),'');let m=x.match(/^(-?\d+)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+Math.sign(+m[1]||1)*m[2]/m[3];m=x.match(/^(-?\d+)\s*\/\s*(\d+)$/);if(m)return m[1]/m[2];return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x)?Number(x):NaN;}
-
-const blueprint=[
-[0,0,'multiply'],[0,0,'divide'],[0,1,'order'],[0,1,'negative'],[0,2,'remainder'],
-[1,0,'fractionOf'],[1,1,'fractionAdd'],[1,2,'fractionSubtract'],[1,2,'fractionReverse'],
-[2,0,'decimalAdd'],[2,1,'decimalMultiply'],[2,2,'decimalDivide'],
-[3,0,'percent'],[3,1,'increase'],[3,2,'reversePercent'],
-[4,0,'ratioShare'],[4,1,'unitPrice'],[4,2,'ratioChange'],
-[5,1,'equation'],[5,1,'substitute'],[5,2,'bothSides'],
-[6,1,'hcf'],[6,1,'lcm'],[6,2,'sequence'],
-[7,1,'triangleArea'],[7,1,'cuboid'],[7,2,'composite'],[7,2,'angles'],
-[8,0,'convert'],[8,1,'elapsed'],[8,2,'speed'],
-[9,1,'mean'],[9,2,'chart'],
-[10,0,'change'],[10,1,'multiCost'],[10,2,'capacity'],[10,2,'profit'],
-[11,1,'probability'],[11,2,'reverse'],[11,2,'logic']
-];
-function fixedQuestion(t,level,id){
-let a=r(4,15),b=r(3,9),c=r(2,7),d=r(2,6),n=r(24,98),q,ans,h,s,unit='',visual='';
+function questionKey(q){const s=q.q.trim().replace(/\s+/g,' ')+'|'+(q.visual||'').trim();let a=2166136261,b=2246822519;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
+// Each template keeps its ID so historical results can still be grouped by skill.
+const bank = [], byId = new Map();
+const item = (q,ans,h,s,unit='',visual='',distractors=[]) => ({q,ans,h,s,unit,visual,distractors});
+function register(t,id,name,adv,make,tag=''){
+  if(byId.has(id)) throw Error('Duplicate ID: '+id);
+  const spec={t,id,name,adv,make,tag};
+  bank.push(spec); byId.set(id,spec);
+}
+function familiar(id){
+let a=r(4,22),b=r(3,9),c=r(2,7),d=r(2,6),n=r(24,98),q,ans,h,s,unit='',visual='';
 const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};
 const svg=(body)=>'<svg role="img" aria-label="Question diagram, not to scale" viewBox="0 0 320 200" style="width:100%;max-width:420px"><g font-size="14" fill="#172554">'+body+'</g></svg><small>Diagram not to scale</small>';
 const shape='fill="#c7d2fe" stroke="#4338ca" stroke-width="2"';
 const label=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';
+const l=label, sh=shape;
+if(['percent','increase','decrease','reversePercent','odd','fractionReverse','ratioDifference','missingMean'].includes(id))a=r(4,140);
+if(id==='angles')a=r(4,14);
+if(id==='order')n=(a+b)*c+r(5,120);
+if(id==='tickets')a=b+r(2,12);
+const pc=5*r(2,15);
 switch(id){
 case 'multiply':p('Calculate '+(n*3)+' × '+(a+10),n*3*(a+10),'Use partitioning.',n*3+' × '+(a+10));break;
 case 'divide':p('Calculate '+(n*a*3)+' ÷ '+(a*3),n,'Use long division.',n*a*3+' ÷ '+a*3);break;
 case 'order':p('Calculate '+n+' − ('+a+' + '+b+') × '+c,n-(a+b)*c,'Brackets, then multiplication.',n+' − '+(a+b)*c);break;
 case 'negative':p('The temperature is −'+a+'°C. It rises by '+b+'°C and falls by '+c+'°C. Find the final temperature.',-a+b-c,'Use a number line.','−'+a+' + '+b+' − '+c,'°C');break;
-case 'remainder':p('A coach seats '+(a+20)+' pupils. How many coaches are needed for '+((a+20)*b+c)+' pupils?',b+1,'Round up to carry everyone.','There are '+b+' full coaches and '+c+' pupils left.');break;
+case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math.round(n/100)*100,'Look at the tens digit.','Round to the nearest hundred.');break;}
+case 'inverse':p('Find the missing number: □ × '+a+' − '+b+' = '+(a*c-b),c,'Add then divide.','('+ (a*c-b)+' + '+b+') ÷ '+a);break;
 case 'fractionOf':p('Find '+(b-1)+'/'+b+' of '+a*b*3,a*3*(b-1),'Divide then multiply.',a*b*3+' ÷ '+b+' × '+(b-1));break;
 case 'fractionAdd':p('Calculate 2/'+a+' + 1/'+b,2/a+1/b,'Find a common denominator.','('+2*b+' + '+a+')/'+(a*b));break;
-case 'fractionSubtract':p('Calculate 1 1/'+a+' − 2/'+b,1+1/a-2/b,'Convert the mixed number.','('+(a+1)*b+' − '+2*a+')/'+a*b);break;
-case 'fractionReverse':p('A tank is 5/6 full. After '+a*3+' litres are removed, it is 1/2 full. Find capacity.',a*9,'The difference is one third.','Multiply '+a*3+' by 3.','litres');break;
+case 'fractionSubtract':p('Calculate (1 + 1/'+a+') − 2/'+b,1+1/a-2/b,'Convert the mixed number.','('+(a+1)*b+' − '+2*a+')/'+(a*b));break;
+case 'multiplyFraction':p('Calculate 2/'+a+' × 3/'+b,6/(a*b),'Multiply numerators and denominators.','6/'+(a*b));break;
 case 'decimalAdd':p('Calculate '+(n/10).toFixed(1)+' − '+(a/100).toFixed(2),(n*10-a)/100,'Align decimal points.','Subtract '+a+' hundredths from '+n*10+' hundredths.');break;
 case 'decimalMultiply':p('Calculate '+(n/10).toFixed(1)+' × '+(b/10).toFixed(1),n*b/100,'Multiply integers, then divide by 100.',n+' × '+b+' ÷ 100');break;
-case 'decimalDivide':p('Calculate '+(a*b*c/100).toFixed(2)+' ÷ '+(b/10).toFixed(1),a*c/10,'Multiply both by 10.','Divide '+a*b*c+' by '+b+' then by 10.');break;
-case 'percent':p('Find 35% of '+a*20,a*7,'Find 10% and 5%.',a*20+' × 35 ÷ 100');break;
-case 'increase':p('Increase £'+a*20+' by 15%.',a*23,'Multiply by 1.15.',a*20+' × 1.15','£');break;
-case 'reversePercent':p('After a 25% discount, a jacket costs £'+a*15+'. Find the original price.',a*20,'The sale price is 75%.',a*15+' ÷ 0.75','£');break;
-case 'ratioShare':p('Share £'+(a+b)*c+' in the ratio '+a+':'+b+'. Find the value of the smaller share (either share if equal).',Math.min(a,b)*c,'Find one part.','One part = '+c+'; multiply by the smaller ratio.','£');break;
-case 'unitPrice':p(b+' notebooks cost £'+b*c+'. How much do '+a+' cost?',a*c,'Find the cost of one.',b*c+' ÷ '+b+' × '+a,'£');break;
-case 'ratioChange':p('Red and blue counters are in ratio 2:3. There are '+5*a+' counters. Add '+a+' red counters. How many red counters are there now?',3*a,'Find original red count.','2 × '+a+' + '+a);break;
-case 'equation':p('Solve '+a+'x − '+b+' = '+(a*c-b),c,'Add the constant then divide.','x = '+a*c+' ÷ '+a);break;
-case 'substitute':p('If x = '+a+' and y = '+b+', find 2x² − 3y.',2*a*a-3*b,'Square x before multiplying.','2 × '+a*a+' − '+3*b);break;
-case 'bothSides':p('Solve '+a+'x + '+b+' = '+(a-2)+'x + '+(b+2*c),c,'Collect x terms.','2x = '+2*c);break;
-case 'hcf':p('Find the HCF of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','Largest common factor = '+gcd(a*c,b*c));break;
-case 'lcm':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples.','Product ÷ HCF');break;
-case 'sequence':p('Find the next term: '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c),a+4*b+6*c,'Look at the differences.','Differences increase by '+c+' each time.');break;
-case 'triangleArea':p('Find the area of the triangle.',a*b,'Half base × perpendicular height.',2*a+' × '+b+' ÷ 2','cm²');visual=svg('<path d="M30 155L120 25L280 155Z" '+shape+'/><path d="M120 25V155H132V143H120" fill="none" stroke="#172554" stroke-dasharray="4"/>'+label(140,180,2*a+' cm')+label(130,95,b+' cm'));break;
-case 'cuboid':p('Find the volume of the cuboid.',a*b*c,'Length × width × height.',a+' × '+b+' × '+c,'cm³');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+shape+'/>'+label(105,182,a+' cm')+label(3,120,b+' cm')+label(235,150,c+' cm'));break;
-case 'composite':p('Find the area of the L-shaped figure.',(a+b)*(c+d)-b*d,'Subtract the missing rectangle.','('+a+' + '+b+') × ('+c+' + '+d+') − '+b+' × '+d,'cm²');visual=svg('<path d="M45 35H270V95H160V165H45Z" '+shape+'/>'+label(125,25,(a+b)+' cm')+label(2,105,(c+d)+' cm')+label(80,185,a+' cm')+label(168,88,b+' cm')+label(166,140,d+' cm'));break;
-case 'angles':{let x=a*4+20,y=b*5+15;p('Find angle x.',180-x-y,'Triangle angles total 180°.', '180 − '+x+' − '+y,'°');visual=svg('<path d="M30 165L120 25L285 165Z" '+shape+'/>'+label(60,150,x+'°')+label(220,150,y+'°')+label(120,62,'x'));break;}
-case 'convert':p('Convert '+a+'.'+b+' litres to millilitres.',a*1000+b*100,'1 litre = 1000 ml.','Multiply by 1000.','ml');break;
-case 'elapsed':{let m=35+b*5;p('A train leaves at 09:45 and arrives at 11:'+String(m%60).padStart(2,'0')+'. Find the journey time in minutes.',75+m%60,'Count to 10:00, then 11:00.','15 + 60 + '+m%60,'minutes');break;}
-case 'speed':p('A cyclist travels '+a*b+' km in '+b*12+' minutes. Find average speed.',a*5,'Convert minutes to hours.','Distance ÷ time in hours.','km/h');break;
-case 'mean':p('The mean of four numbers is '+(a+b)+'. Three numbers are '+a+', '+(a+b)+', '+(a+b+c)+'. Find the fourth.',a+2*b-c,'Find the total of all four.','4 × '+(a+b)+' − sum of known numbers.');break;
-case 'chart':p('How many more books were read on Tuesday and Wednesday together than on Monday?',b+c,'Add the two bars and subtract Monday.','('+b+' + '+(a+c)+') − '+a);visual=svg([a,b,a+c].map((v,i)=>'<rect x="'+(40+i*90)+'" y="'+(150-v*5)+'" width="45" height="'+v*5+'" '+shape+'/>'+label(48+i*90,145-v*5,v)+label(40+i*90,175,['Mon','Tue','Wed'][i])).join(''));break;
-case 'change':p('Buy '+a+' items costing £'+(b+.75).toFixed(2)+' each. Pay £'+(a*(b+1)+10)+'. Find change.',a*.25+10,'Multiply price by quantity.','Payment minus total cost.','£');break;
-case 'multiCost':p('Buy '+a+' pens at '+b*10+'p each and '+c+' notebooks at £'+d+' each. Find total cost in pounds.',a*b/10+c*d,'Convert pence to pounds.','Pens plus notebooks.','£');break;
-case 'capacity':p('A box holds '+a*b+' sweets. '+c+' full boxes are shared among '+b+' children. Each child gives away '+d+' sweets. How many remain per child?',a*c-d,'Find each share first.',a*b*c+' ÷ '+b+' − '+d);break;
-case 'profit':p('A trader buys '+a+' toys for £'+b+' each and sells each for £'+(b+c)+'. What is total profit?',a*c,'Profit per toy × quantity.',c+' × '+a,'£');break;
-case 'probability':p('A bag contains '+a+' red, '+b+' blue and '+c+' green counters. Find the probability of not choosing red.',(b+c)/(a+b+c),'Count blue and green.','('+b+' + '+c+')/'+(a+b+c));break;
-case 'reverse':p('I triple a number, subtract '+b+', then double the result to get '+2*(3*a-b)+'. Find the number.',a,'Reverse the operations.','Divide by 2, add '+b+', divide by 3.');break;
-case 'logic':p('Three consecutive whole numbers have sum '+3*a+'. Find the largest.',a+1,'The middle number is the mean.','Divide by 3 then add 1.');break;
-}return {t,adv:level===2,level,id,q,ans,h,s,unit,visual};
-}
-function makeDaily(){return blueprint.map(x=>fixedQuestion(...x));}
-function question(t,adv){let pool=blueprint.filter(x=>x[0]===t&& (x[1]===2)===adv);if(!pool.length)pool=blueprint.filter(x=>x[0]===t);return fixedQuestion(...pool[r(0,pool.length-1)]);}
-
-
-const variants=[
-[0,1,'round'],[0,2,'inverse'],[1,1,'multiplyFraction'],[1,2,'divideFraction'],[2,1,'roundDecimal'],[2,2,'missingDecimal'],[3,1,'decrease'],[3,2,'percentChange'],[4,1,'recipe'],[4,2,'ratioDifference'],[5,1,'expression'],[5,2,'equationFraction'],[6,1,'square'],[6,2,'divisibility'],[7,1,'rectangle'],[7,1,'reverseVolume'],[7,2,'trapezium'],[7,2,'surface'],[7,2,'straightAngle'],[7,2,'shaded'],[8,1,'mass'],[8,2,'distance'],[9,1,'range'],[9,2,'missingMean'],[10,1,'tickets'],[10,2,'discountCost'],[11,1,'odd'],[11,2,'handshakes']];
-function variant(t,level,id){let a=r(4,15),b=r(3,9),c=r(2,7),q,ans,h,s,unit='',visual='';const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};const svg=body=>'<svg role="img" aria-label="Diagram not to scale" viewBox="0 0 320 200" style="max-width:420px;width:100%"><g fill="#172554" font-size="14">'+body+'</g></svg><small>Diagram not to scale</small>';const l=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';const sh='fill="#c7d2fe" stroke="#4338ca" stroke-width="2"';switch(id){
-case 'round':{let n=a*1000+b*100+c*10+7;p('Round '+n+' to the nearest 100.',Math.round(n/100)*100,'Look at the tens digit.','Round to the nearest hundred.');break;}
-case 'inverse':p('Find the missing number: ? × '+a+' − '+b+' = '+(a*c-b),c,'Add then divide.','('+ (a*c-b)+' + '+b+') ÷ '+a);break;
-case 'multiplyFraction':p('Calculate 2/'+a+' × 3/'+b,6/(a*b),'Multiply numerators and denominators.','6/'+(a*b));break;
-case 'divideFraction':p('Calculate 3/'+a+' ÷ 2/'+b,3*b/(2*a),'Multiply by the reciprocal.','3/'+a+' × '+b+'/2');break;
 case 'roundDecimal':p('Round '+(a+b/10+c/100).toFixed(2)+' to one decimal place.',(a*10+b+(c>=5?1:0))/10,'Look at the hundredths digit.','Round the tenths digit.');break;
-case 'missingDecimal':p('Find the missing number: ? × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Multiply both values by 10 before dividing.');break;
-case 'decrease':p('Reduce £'+a*40+' by 35%.',a*26,'65% remains.','Multiply by 0.65.','£');break;
-case 'percentChange':p('A price rises from £'+a*10+' to £'+a*13+'. Find the percentage increase.',30,'Divide increase by original.','3 ÷ 10 × 100','%');break;
-case 'recipe':p('A recipe for '+b+' people uses '+b*a*10+' g flour. How much for '+c+' people?',a*c*10,'Find one serving.','Divide by '+b+' then multiply by '+c,'g');break;
-case 'ratioDifference':p('Two amounts are in ratio 3:5 and differ by £'+2*a+'. Find the larger amount.',5*a,'Two parts equal the difference.','One part = '+a+'; multiply by 5.','£');break;
+case 'missingDecimal':p('Find the missing number: □ × 0.'+b+' = '+(a*b/100).toFixed(2),a/10,'Divide by 0.'+b,'Multiply both values by 10 before dividing.');break;
+case 'decimalDivide':p('Calculate '+(a*b*c/100).toFixed(2)+' ÷ '+(b/10).toFixed(1),a*c/10,'Multiply both by 10.','Divide '+a*b*c+' by '+b+' then by 10.');break;
+case 'percent':p('Find '+pc+'% of '+a*20,a*pc/5,'Find 5% first.',a*20+' × '+pc+' ÷ 100');break;
+case 'increase':p('Increase £'+a*2+' by '+pc+'%.',a*2*(100+pc)/100,'Add the increase to the starting price.',a*2+' × '+(100+pc)+' ÷ 100','£');break;
+case 'decrease':p('Reduce £'+a*3+' by '+pc+'%.',a*3*(100-pc)/100,'What percentage is left?',a*3+' × '+(100-pc)+' ÷ 100','£');break;
+case 'ratioShare':p('Share £'+(a+b)*c+' in the ratio '+a+':'+b+'. Find the value of the smaller share (either share if equal).',Math.min(a,b)*c,'Find one part.','One part = '+c+'; multiply by the smaller ratio.','£');break;
+case 'unitPrice':if(a===b)return null;p(b+' notebooks cost £'+b*c+'. How much do '+a+' cost?',a*c,'Find the cost of one.',b*c+' ÷ '+b+' × '+a,'£');break;
+case 'recipe':if(b===c)return null;p('A recipe for '+b+' people uses '+b*a*10+' g flour. How much for '+c+' people?',a*c*10,'Find one serving.','Divide by '+b+' then multiply by '+c,'g');break;
+case 'equation':p('Solve '+a+'x − '+b+' = '+(a*c-b),c,'Add the constant then divide.','x = '+a*c+' ÷ '+a);break;
 case 'expression':p('If x = '+a+', evaluate 3(x + '+b+').',3*(a+b),'Brackets first.','3 × '+(a+b));break;
 case 'equationFraction':p('Solve x/'+b+' + '+c+' = '+(a+c),a*b,'Subtract then multiply.','x/'+b+' = '+a);break;
-case 'square':p('Find the square root of '+a*a+'.',a,'Find the number multiplied by itself.',a+' × '+a);break;
+case 'hcf':p('Find the HCF of '+a*c+' and '+b*c,gcd(a*c,b*c),'List common factors.','Largest common factor = '+gcd(a*c,b*c));break;
+case 'lcm':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples.','Product ÷ HCF');break;
 case 'divisibility':p('Find the smallest multiple of '+b+' greater than '+(a*b+c)+'.',(Math.floor((a*b+c)/b)+1)*b,'Find the next multiple.','Divide, round down, add one, multiply.');break;
+case 'triangleArea':p('Find the area of the triangle.',a*b,'Half base × perpendicular height.',2*a+' × '+b+' ÷ 2','cm²');visual=svg('<path d="M30 155L120 25L280 155Z" '+shape+'/><path d="M120 25V155H132V143H120" fill="none" stroke="#172554" stroke-dasharray="4"/>'+label(130,180,2*a+' cm')+label(130,95,b+' cm'));break;
 case 'rectangle':p('Find the missing width of the rectangle.',b,'Area divided by length.',a*b+' ÷ '+a,'cm');visual=svg('<rect x="45" y="35" width="220" height="120" '+sh+'/>'+l(125,25,a+' cm')+l(110,100,a*b+' cm²')+l(275,100,'?'));break;
-case 'reverseVolume':p('Find the missing height of the cuboid.',c,'Volume divided by base area.',a*b*c+' ÷ ('+a+' × '+b+')','cm');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+sh+'/>'+l(95,185,a+' cm')+l(235,150,b+' cm')+l(15,115,'?')+l(70,120,a*b*c+' cm³'));break;
-case 'trapezium':p('Find the area of the trapezium.',(2*a+2*b)*c/2,'Average parallel sides × height.','('+2*a+' + '+2*b+') × '+c+' ÷ 2','cm²');visual=svg('<path d="M80 30H220L280 160H30Z" '+sh+'/><path d="M140 30V160" stroke="#172554" stroke-dasharray="5"/>'+l(125,20,2*a+' cm')+l(125,185,2*b+' cm')+l(150,95,c+' cm'));break;
-case 'surface':p('Find the total surface area of a cuboid measuring '+a+' × '+b+' × '+c+' cm.',2*(a*b+a*c+b*c),'Add the three pairs of faces.','2 × ('+a*b+' + '+a*c+' + '+b*c+')','cm²');visual=svg('<path d="M35 70H205V160H35Z M35 70L90 25H260L205 70 M205 160L260 115V25" '+sh+'/>'+l(95,185,a+' cm')+l(235,150,b+' cm')+l(3,115,c+' cm'));break;
+case 'angles':{let x=a*4+20,y=b*5+15;p('Find angle x.',180-x-y,'Triangle angles total 180°.', '180 − '+x+' − '+y,'°');visual=svg('<path d="M30 165L120 25L285 165Z" '+shape+'/>'+label(60,150,x+'°')+label(220,150,y+'°')+label(120,55,'x'));break;}
 case 'straightAngle':p('Find angle x.',180-a*5-b*5,'Angles on a straight line total 180°.', '180 − '+a*5+' − '+b*5,'°');visual=svg('<path d="M20 160H300M160 160L85 35M160 160L235 35" fill="none" stroke="#4338ca" stroke-width="3"/>'+l(65,145,a*5+'°')+l(155,100,'x')+l(225,145,b*5+'°'));break;
-case 'shaded':p('Find the shaded area.',(a+5)*(b+5)-a*b,'Subtract the inner rectangle.','Outer area minus inner area.','cm²');visual=svg('<rect x="35" y="25" width="250" height="150" '+sh+'/><rect x="85" y="65" width="150" height="70" fill="white" stroke="#4338ca"/>'+l(130,17,(a+5)+' cm')+l(287,100,(b+5)+' cm')+l(130,60,a+' cm')+l(130,105,b+' cm high'));break;
+case 'convert':p('Convert '+a+'.'+b+' litres to millilitres.',a*1000+b*100,'1 litre = 1000 ml.','Multiply by 1000.','ml');break;
 case 'mass':p('Convert '+a+'.'+b+' kg to grams.',a*1000+b*100,'Multiply by 1000.','1 kg = 1000 g.','g');break;
 case 'distance':p('A car travels at '+a*10+' km/h for '+b*6+' minutes. Find the distance.',a*b,'Convert minutes to hours.','Speed × time in hours.','km');break;
+case 'mean':p('The mean of four numbers is '+(a+b)+'. Three numbers are '+a+', '+(a+b)+', '+(a+b+c)+'. Find the fourth.',a+2*b-c,'Find the total of all four.','4 × '+(a+b)+' − sum of known numbers.');break;
 case 'range':p('Find the range: '+a+', '+(a+b)+', '+(a+c)+', '+(a+b+c),b+c,'Largest minus smallest.','Subtract '+a+' from '+(a+b+c));break;
 case 'missingMean':p('Five numbers have mean '+a+'. Four numbers are '+(a-1)+', '+a+', '+(a+1)+', '+(a+2)+'. Find the fifth.',a-2,'Total is five times the mean.','Subtract the four known numbers.');break;
+case 'change':p('Buy '+a+' items costing £'+(b+.75).toFixed(2)+' each. Pay £'+(a*(b+1)+10)+'. Find change.',a*.25+10,'Multiply price by quantity.','Payment minus total cost.','£');break;
+case 'multiCost':p('Buy '+a+' pens at '+b*10+'p each and '+c+' notebooks at £'+d+' each. Find total cost in pounds.',a*b/10+c*d,'Convert pence to pounds.','Pens plus notebooks.','£');break;
 case 'tickets':p('Adult tickets cost £'+a+' and child tickets £'+b+'. Find the cost for '+c+' adults and '+(c+1)+' children.',a*c+b*(c+1),'Calculate each group separately.','Add both totals.','£');break;
 case 'discountCost':p('Buy '+b+' items priced £'+a*4+' each with a 25% discount. Find total cost.',a*3*b,'Pay 75% of total.','Multiply quantity by price and 0.75.','£');break;
+case 'reverse':p('I triple a number, subtract '+b+', then double the result to get '+2*(3*a-b)+'. Find the number.',a,'Reverse the operations.','Divide by 2, add '+b+', divide by 3.');break;
 case 'odd':p('Three consecutive odd numbers have middle number '+(2*a+1)+'. Find their sum.',3*(2*a+1),'The other two differ by 2.','Three times the middle number.');break;
+case 'probability':p('A bag contains '+a+' red, '+b+' blue and '+c+' green counters. Find the probability of not choosing red.',(b+c)/(a+b+c),'Count blue and green.','('+b+' + '+c+')/'+(a+b+c));break;
+case 'fractionReverse':p('A tank is 5/6 full. After '+a*3+' litres are removed, it is 1/2 full. What is its full capacity?',a*9,'The difference is one third.','Multiply '+a*3+' by 3.','litres');break;
+case 'reversePercent':p('After a 25% discount, a jacket costs £'+a*15+'. Find the original price.',a*20,'The sale price is 75%.',a*15+' ÷ 0.75','£');break;
+case 'ratioDifference':p('Two amounts are in ratio 3:5 and differ by £'+2*a+'. Find the larger amount.',5*a,'Two parts equal the difference.','One part = '+a+'; multiply by 5.','£');break;
+case 'bothSides':p('Solve '+a+'x + '+b+' = '+(a-2)+'x + '+(b+2*c),c,'Collect x terms.','2x = '+2*c);break;
+case 'sequence':p('The gaps increase by the same amount. Find the next term: '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c),a+4*b+6*c,'Look at the differences.','Differences increase by '+c+' each time.');break;
+case 'composite':p('Find the area of the L-shaped figure.',(a+b)*(c+d)-b*d,'Subtract the missing rectangle.','('+a+' + '+b+') × ('+c+' + '+d+') − '+b+' × '+d,'cm²');visual=svg('<path d="M59 35H270V95H160V165H59Z" '+shape+'/>'+label(125,25,(a+b)+' cm')+label(7,105,(c+d)+' cm')+label(80,185,a+' cm')+label(168,88,b+' cm')+label(166,140,d+' cm'));break;
 case 'handshakes':p(a+' people each shake hands with every other person once. How many handshakes?',a*(a-1)/2,'Each pair is counted twice.','n × (n − 1) ÷ 2');break;
-}return {t,level,adv:level===2,id,q,ans,h,s,unit,visual};}
-function makeDaily(){const used=new Set();return blueprint.map(slot=>{const pool=[...blueprint,...variants].filter(x=>x[0]===slot[0]&&x[1]===slot[1]&&!used.has(x[2]));const pick=pool[r(0,pool.length-1)];used.add(pick[2]);return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);});}
-function question(t,adv){let pool=[...blueprint,...variants].filter(x=>x[0]===t&&(x[1]===2)===!!adv);if(!pool.length)pool=[...blueprint,...variants].filter(x=>x[0]===t);if(!pool.length)pool=blueprint;const pick=pool[r(0,pool.length-1)];return variants.includes(pick)?variant(...pick):fixedQuestion(...pick);}
-
-const examVariants=[[0,0,'numberJump'],[2,1,'decimalProductExam'],[1,2,'reverseCake'],[3,2,'successiveDiscount'],[4,2,'removedRatio'],[5,2,'ticketEquation'],[6,2,'recursiveRule'],[7,2,'reverseRectangle'],[7,2,'clockAngle'],[7,2,'reflectionY'],[8,2,'rulerLength'],[9,2,'cumulativeMean'],[10,2,'ageSum'],[11,2,'passcode'],[11,2,'spinnerDice'],[11,1,'choosePair']];
-function examQuestion(t,level,id){
-let a=r(3,9),b=r(2,7),c=r(2,5),q,ans,h,s,unit='',visual='';
-const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};
-const label=(x,y,v)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+v+'</text>';
-const svg=body=>'<svg viewBox="0 0 340 220" role="img" aria-label="Mathematical diagram" style="width:100%;max-width:440px"><g fill="#172554" font-size="13">'+body+'</g></svg>';
-switch(id){
-case 'numberJump':p('Find the starting number.',c-2*a,'Work backwards twice.',c+' − '+a+' − '+a);visual=svg('<path d="M55 120Q110 25 165 120M165 120Q220 25 275 120" fill="none" stroke="#4338ca" stroke-width="2"/>'+label(110,65,'+'+a)+label(220,65,'+'+a)+label(55,140,'?')+label(165,140,'□')+label(275,140,c));break;
-case 'decimalProductExam':p('Calculate '+(a/10).toFixed(1)+' × '+(b+c/10).toFixed(1),a*(10*b+c)/100,'Multiply as whole numbers, then move the decimal point two places.',a+' × '+(10*b+c)+' ÷ 100');break;
-case 'reverseCake':p('A baker gives away one third of a tray of cakes, then eats one quarter of what remains. Half of the rest are sold, leaving '+a+' cakes. How many cakes were there initially?',4*a,'Reverse each operation in order.',a+' × 2 × 4/3 × 3/2 = '+4*a);break;
-case 'successiveDiscount':p('A tablet is reduced by 20%, then by another 10% of the reduced price. The final price is £'+72*a+'. Find its original price.',100*a,'The final price is 72% of the original.',72*a+' ÷ 0.72','£');break;
-case 'removedRatio':p('A bag contains '+5*(a+b)+' counters in a red-to-green ratio of 3:2. Then '+5*b+' counters are removed in the same ratio. What fraction of the original red counters remains?',a/(a+b),'Calculate original and remaining red counters.',3*a+'/'+3*(a+b));break;
-case 'ticketEquation':p('Child tickets cost £'+b+' and adult tickets cost £'+(b+c)+'. A group buys '+(a+b)+' tickets for £'+(b*(a+b)+c*a)+'. How many adult tickets were bought?',a,'Imagine every ticket was a child ticket.','Extra revenue £'+c*a+' ÷ £'+c);break;
-case 'recursiveRule':{let v=a;let seq=[v];for(let i=1;i<6;i++){v=2*v-c;seq.push(v)}p('The first term of a sequence is '+a+'. Multiply the previous term by 2, then subtract '+c+'. Find the sixth term.',v,'Apply the rule five times.',seq.join(' → '));break;}
-case 'reverseRectangle':p('A rectangle is '+c+' times as long as it is wide. Its perimeter is '+2*a*(c+1)+' cm. Find its area.',c*a*a,'Half the perimeter equals length plus width.','Width = '+a+'; length = '+c*a+'; area = '+a+' × '+c*a,'cm²');visual=svg('<rect x="45" y="65" width="250" height="85" fill="#ddd6fe" stroke="#4338ca" stroke-width="2"/>'+label(170,55,c+' × width')+label(20,110,'?')+label(170,175,'Perimeter = '+2*a*(c+1)+' cm'));break;
-case 'clockAngle':{let hr=r(1,11),min=5*r(0,11),ha=30*hr+min/2,ma=6*min,d=Math.abs(ha-ma);if(d===0){min=0;ha=30*hr;ma=0;d=ha}p('Find the larger angle between the hands of this clock.',Math.max(d,360-d),'The hour hand moves 30° per hour and 0.5° per minute.','Hour hand '+ha+'°; minute hand '+ma+'°; larger angle = '+Math.max(d,360-d)+'°','°');const hand=(deg,len,w)=>'<path d="M170 110L'+(170+len*Math.sin(deg*Math.PI/180))+' '+(110-len*Math.cos(deg*Math.PI/180))+'" stroke="#312e81" stroke-width="'+w+'" stroke-linecap="round"/>';visual=svg('<circle cx="170" cy="110" r="95" fill="#eef2ff" stroke="#4338ca" stroke-width="2"/>'+Array.from({length:12},(_,i)=>label(170+78*Math.sin((i+1)*Math.PI/6),114-78*Math.cos((i+1)*Math.PI/6),i+1)).join('')+hand(ha,48,5)+hand(ma,69,3)+'<circle cx="170" cy="110" r="4"/>');break;}
-case 'reflectionY':{let x=r(2,8),y=r(1,4),m=r(5,7);p('Point A is reflected across the horizontal dashed mirror line. Find the new y-coordinate.',2*m-y,'Count the same distance above the mirror line.','2 × '+m+' − '+y);visual=svg(Array.from({length:15},(_,i)=>'<path d="M50 '+(207-i*13)+'H232" stroke="#cbd5e1"/>'+label(37,211-i*13,i)).join('')+Array.from({length:11},(_,i)=>'<path d="M'+(50+i*18)+' 25V207" stroke="#cbd5e1"/>').join('')+'<path d="M50 '+(207-m*13)+'H232" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 3"/><circle cx="'+(50+x*18)+'" cy="'+(207-y*13)+'" r="4"/>'+label(63+x*18,201-y*13,'A'));break;}
-case 'rulerLength':{let start=r(1,3),end=start+a/2;p('Find the length of the ribbon shown on the ruler.',end-start,'Subtract the starting reading from the ending reading.',end+' − '+start,'cm');visual=svg('<rect x="20" y="100" width="300" height="45" fill="#fef3c7" stroke="#92400e"/>'+Array.from({length:101},(_,i)=>'<path d="M'+(20+3*i)+' 100v'+(i%10===0?20:i%5===0?13:7)+'" stroke="#92400e"/>'+(i%10===0?label(20+3*i,139,i/10):'')).join('')+'<rect x="'+(20+30*start)+'" y="76" width="'+(30*(end-start))+'" height="20" fill="#818cf8"/>');break;}
-case 'cumulativeMean':{let vals=[a,a+b,a+b+c,2*a+b+c,3*a+b+c,4*a+b+c];p('The bars show cumulative scores after each round. Find the mean score per round.',vals[5]/6,'Use the final running total, not the sum of the bars.',vals[5]+' ÷ 6');visual=svg(vals.map((v,i)=>'<rect x="'+(35+i*49)+'" y="'+(180-v*150/vals[5])+'" width="34" height="'+(v*150/vals[5])+'" fill="#818cf8"/>'+label(52+i*49,174-v*150/vals[5],v)+label(52+i*49,200,i+1)).join('')+label(170,216,'Round'));break;}
-case 'ageSum':{let sum=3*a+15,age=50+b*3;p('Three grandchildren have a combined age of '+sum+' years today. Five years ago, their combined age with their grandfather was '+(sum+age-20)+' years. How old is their grandfather today?',age,'Four people each aged five years.',(sum+age-20)+' + 20 − '+sum,'years');break;}
-case 'passcode':{let d=r(1,9),e=r(1,9);p('A four-digit passcode begins with '+d+' and has '+e+' as its third digit. It is even and divisible by 5. Its digits sum to '+(d+e+b)+'. Find the passcode.',1000*d+100*b+10*e,'The last digit must be zero. Use the digit sum for the second digit.','Second digit = '+b+'; final digit = 0.');break;}
-case 'spinnerDice':{let vs=[1,2,2,3,c],target=r(3,7),wins=vs.filter(v=>target-v>=1&&target-v<=6).length;p('Spin the equal-section spinner and roll a fair six-sided die. Find the probability that their sum is '+target+'.',wins/30,'For each spinner sector count valid die results.',wins+'/30');let body='';for(let i=0;i<5;i++){let u=i*2*Math.PI/5,v=(i+1)*2*Math.PI/5,k=(u+v)/2;body+='<path d="M110 110L'+(110+80*Math.sin(u))+' '+(110-80*Math.cos(u))+' A80 80 0 0 1 '+(110+80*Math.sin(v))+' '+(110-80*Math.cos(v))+'Z" fill="'+['#ddd6fe','#bfdbfe','#fde68a','#bbf7d0','#fecdd3'][i]+'" stroke="#4338ca"/>'+label(110+48*Math.sin(k),114-48*Math.cos(k),vs[i]);}visual=svg(body+'<rect x="235" y="80" width="60" height="60" rx="8" fill="white" stroke="#4338ca"/><circle cx="265" cy="110" r="5"/>'+label(265,160,'Fair die'));break;}
-case 'choosePair':p('A cafe has '+a+' different snacks. How many different pairs of two distinct snacks can you choose?',a*(a-1)/2,'Order does not matter.',a+' × '+(a-1)+' ÷ 2');break;
 }
-return {t,level,adv:level===2,id,q,ans,h,s,unit,visual};
+return item(q,ans,h,s,unit,visual);
 }
-const trainingPool=[...blueprint,...variants,...examVariants];
-function buildTraining(x){return examVariants.includes(x)?examQuestion(...x):variants.includes(x)?variant(...x):fixedQuestion(...x)}
-function makeDaily(){const plan=[[0,0],[0,0],[1,0],[2,0],[3,0],[4,0],[8,0],[10,0],[0,1],[1,1],[2,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[11,1],[1,2],[3,2],[4,2],[5,2],[6,2],[7,2],[7,2],[8,2],[9,2],[10,2],[11,2],[11,2]];const used=new Set();return plan.map(([t,l])=>{let pool=trainingPool.filter(x=>x[0]===t&&x[1]===l&&!used.has(x[2]));let preferred=pool.filter(x=>examVariants.includes(x));if(preferred.length&&Math.random()<.7)pool=preferred;const x=pool[r(0,pool.length-1)];used.add(x[2]);return buildTraining(x)})}
-function question(t,adv){let pool=trainingPool.filter(x=>x[0]===t&&(x[1]===2)===!!adv);if(!pool.length)pool=trainingPool.filter(x=>x[0]===t);if(!pool.length)pool=trainingPool;return buildTraining(pool[r(0,pool.length-1)])}
-
-function questionKey(q){const s=q.q.trim().replace(/\s+/g,' ')+'|'+(q.visual||'').trim();let a=2166136261,b=2246822519;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
-const uniquePlan=[[0,0],[0,0],[1,0],[2,0],[3,0],[4,0],[8,0],[10,0],[0,1],[1,1],[2,1],[4,1],[5,1],[6,1],[7,1],[8,1],[9,1],[11,1],[1,2],[3,2],[4,2],[5,2],[6,2],[7,2],[7,2],[8,2],[9,2],[10,2],[11,2],[11,2]];
-const reserveTemplates=[...new Map(uniquePlan.map(([t,l])=>[t+':'+l,[t,l,'reserve-'+t+'-'+l]])).values()];
-function reserveQuestion(t,level,id){let a=r(11,49),b=r(2,19),c=r(2,12),q,ans,h,s,unit='',visual='';const p=(Q,A,H,S,U='')=>{q=Q;ans=A;h=H;s=S;unit=U};const svg=(body)=>'<svg viewBox="0 0 340 210" role="img" aria-label="Diagram not to scale" style="width:100%;max-width:440px"><g fill="#172554" font-size="13" text-anchor="middle">'+body+'</g></svg><small>Diagram not to scale</small>';const label=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';switch(t+':'+level){
-case '0:0':p('Calculate '+a+' × '+b,a*b,'Partition one number.',a+' × '+b);break;
-case '1:0':p('Find '+(c-1)+'/'+c+' of '+a*c,a*(c-1),'Divide by the denominator first.',a*c+' ÷ '+c+' × '+(c-1));break;
-case '2:0':p('Calculate '+(a/10).toFixed(1)+' + '+(b/100).toFixed(2),(10*a+b)/100,'Align decimal points.',(10*a+b)+' hundredths');break;
-case '3:0':{let k=[5,10,15,20,25,30,40,50,60,75][r(0,9)],n=a*20;p('Find '+k+'% of '+n,n*k/100,'Find 1% or 10% first.',n+' × '+k+' ÷ 100');break;}
-case '4:0':p('Share '+a*(b+c)+' beads in the ratio '+b+':'+c+'. Find the smaller share (either if equal).',a*Math.min(b,c),'Find one part.',a+' × '+Math.min(b,c));break;
-case '8:0':{let n=a*100+b;p('Convert '+(n/1000).toFixed(3)+' litres into millilitres.',n,'1 litre = 1000 ml.',n/1000+' × 1000','ml');break;}
-case '10:0':p('A book costs £'+a+'. You buy '+c+' copies. How much change from £'+(a*c+b)+'?',b,'Multiply price by quantity first.',(a*c+b)+' − '+a*c,'£');break;
-case '0:1':p('Calculate '+(a*b+c)+' − '+b+' × '+c,a*b+c-b*c,'Multiply before subtracting.',(a*b+c)+' − '+b*c);break;
-case '1:1':p('Calculate '+(b-1)+'/'+b+' + 1/'+a,(b-1)/b+1/a,'Use a common denominator.',((b-1)*a+b)+'/'+(a*b));break;
-case '2:1':p('Calculate '+(a/10).toFixed(1)+' × '+(b/10).toFixed(1),a*b/100,'Multiply as integers then divide by 100.',a+' × '+b+' ÷ 100');break;
-case '4:1':p(b+' identical notebooks cost £'+a*b+'. What do '+c+' cost?',a*c,'Find the price of one notebook.',a*b+' ÷ '+b+' × '+c,'£');break;
-case '5:1':p('Solve '+b+'x + '+a+' = '+(b*c+a),c,'Subtract the constant then divide.',b*c+' ÷ '+b);break;
-case '6:1':p('Find the LCM of '+a+' and '+b,a*b/gcd(a,b),'List multiples or use the HCF.',a*b+' ÷ '+gcd(a,b));break;
-case '7:1':p('Find the area of this triangle.',a*b/2,'Half the base times perpendicular height.',a+' × '+b+' ÷ 2','cm²');visual=svg('<path d="M35 160L120 25L305 160Z" fill="#ddd6fe" stroke="#4338ca" stroke-width="2"/><path d="M120 25V160" stroke="#4338ca" stroke-dasharray="4"/>'+label(170,183,a+' cm')+label(151,105,b+' cm'));break;
-case '8:1':{let n=a+b+c;p('A lesson starts at 09:'+String(a).padStart(2,'0')+' and lasts '+n+' minutes. How many minutes after 10:00 does it finish? (Use a negative answer if before 10:00.)',a+n-60,'Add duration to the starting minutes.',a+' + '+n+' − 60','minutes');break;}
-case '9:1':p('The mean of four scores is '+a+'. Three scores are '+(a-b)+', '+a+', '+(a+c)+'. Find the fourth.',a+b-c,'Four times the mean is the total.',4*a+' − '+(3*a-b+c));break;
-case '11:1':p('There are '+a+' red, '+b+' blue and '+c+' green counters. Find the probability of choosing blue.',b/(a+b+c),'Blue divided by the total.',b+'/'+(a+b+c));break;
-case '1:2':p('A tank is full. '+b+' litres are removed, then half the remaining water is removed. There are '+a+' litres left. What was the original capacity?',2*a+b,'Double the remaining amount, then add the first removal.',2*a+' + '+b,'litres');break;
-case '3:2':p('A price rises by 25%, then falls by 20%. The final price is £'+a*b+'. What was the price immediately after the increase?',a*b*1.25,'The final price is 80% of the intermediate price.',a*b+' ÷ 0.8','£');break;
-case '4:2':p('Red and blue counters are in the ratio 2:3. There are '+5*a+' counters. After '+b+' red counters are added, what fraction of all counters is red?',(2*a+b)/(5*a+b),'Calculate new red count and new total.',(2*a+b)+'/'+(5*a+b));break;
-case '5:2':p('A shop sells '+(a+b)+' tickets. Child tickets cost £'+c+' and adult tickets £'+(c+2)+'. The total is £'+(c*(a+b)+2*b)+'. How many adult tickets were sold?',b,'Calculate the extra cost above all-child tickets.',2*b+' ÷ 2');break;
-case '6:2':p('A sequence begins '+a+', '+(a+b)+', '+(a+2*b+c)+', '+(a+3*b+3*c)+'. Find the sixth term.',a+5*b+10*c,'The differences increase by '+c+' each step.',(a+3*b+3*c)+' + '+(b+3*c)+' + '+(b+4*c));break;
-case '7:2':{let n=a+b,m=b+c;p('Find the shaded area of the rectangular frame.',n*m-a*b,'Subtract the inner rectangle area.',n+' × '+m+' − '+a+' × '+b,'cm²');visual=svg('<rect x="30" y="28" width="280" height="152" fill="#c7d2fe" stroke="#4338ca" stroke-width="2"/><rect x="80" y="60" width="180" height="88" fill="white" stroke="#4338ca"/>'+label(170,18,n+' cm')+label(170,47,'Outer height '+m+' cm')+label(170,87,'Inner width '+a+' cm')+label(170,112,'Inner height '+b+' cm'));break;}
-case '8:2':p('A cyclist travels '+a*b+' km in '+b*15+' minutes. After a break she travels another '+c+' km. Find her average speed during the first journey only.',4*a,'Convert the first journey time to hours.',a*b+' ÷ '+(b/4),'km/h');break;
-case '9:2':{let vs=[a,a+b,a+b+c,2*a+b+c,2*a+2*b+c];p('The bars show cumulative points. How many points were scored in rounds 3 to 5 inclusive?',vs[4]-vs[1],'Subtract the total after round 2 from the total after round 5.',vs[4]+' − '+vs[1]);visual=svg(vs.map((v,i)=>'<rect x="'+(35+58*i)+'" y="'+(175-140*v/vs[4])+'" width="35" height="'+(140*v/vs[4])+'" fill="#818cf8"/>'+label(52+58*i,168-140*v/vs[4],v)+label(52+58*i,194,i+1)).join(''));break;}
-case '10:2':p('A school orders '+a+' packs of '+b+' pencils. It gives '+c+' pencils to each of '+a+' pupils. How many pencils remain?',a*(b-c),'Find total purchased and total given away.',a*b+' − '+a*c);if(b<c){p('A school orders '+a+' packs of '+c+' pencils. It gives '+b+' pencils to each of '+a+' pupils. How many pencils remain?',a*(c-b),'Find total purchased and total given away.',a*c+' − '+a*b)}break;
-case '11:2':p('A cafe offers '+b+' starters, '+c+' main dishes and '+a+' desserts. A customer selects one of each, but one particular starter is unavailable. How many different meals are possible?',(b-1)*c*a,'Multiply the number of available choices.',(b-1)+' × '+c+' × '+a);break;
-}return {t,level,adv:level===2,id,q,ans,h,s,unit,visual}}
-const nonrepeatPool=[...trainingPool,...reserveTemplates];
-function buildUnique(x){return reserveTemplates.includes(x)?reserveQuestion(...x):buildTraining(x)}
-function unusedQuestion(pool,seen,used){if(!pool.length)throw Error('No suitable question templates');for(let i=0;i<1500;i++){let candidates=pool.filter(x=>!used.has(x[2]));if(!candidates.length)candidates=pool;let preferred=candidates.filter(x=>examVariants.includes(x));if(i<20&&preferred.length&&Math.random()<.65)candidates=preferred;let q=buildUnique(candidates[r(0,candidates.length-1)]),key=questionKey(q);if(!seen.has(key)){seen.add(key);used.add(q.id);return q}}throw Error('No fresh numerical combination found for '+topics[pool[0][0]]+'. Your progress is safe.')}
-function makeDaily(seen=new Set()){const used=new Set();return uniquePlan.map(([t,l])=>unusedQuestion(nonrepeatPool.filter(x=>x[0]===t&&x[1]===l),seen,used))}
-function question(t,adv,seen=new Set(),used=new Set()){let pool=nonrepeatPool.filter(x=>x[0]===t&&(x[1]===2)===!!adv);if(!pool.length)pool=nonrepeatPool.filter(x=>x[0]===t);if(!pool.length)pool=nonrepeatPool;return unusedQuestion(pool,seen,used)}
-
-const plusSpecs=[],plusBuilders={};
-function add13(t,id,hard,fn){id='v13-'+id;plusSpecs.push([t,2,id,hard]);plusBuilders[id]=fn}
-const pack13=(q,ans,h,s,unit='',visual='')=>({q,ans,h,s,unit,visual});
-const P13=pack13;
-const S13=body=>'<svg viewBox="0 0 340 210" role="img" aria-label="Maths diagram" style="width:100%;max-width:460px"><g fill="#172554" font-size="13" text-anchor="middle">'+body+'</g></svg><small>Diagram not to scale</small>';
-const T13=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';
-const R13=(x,y,w,h,fill='#d9edc6')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="#38851e" stroke-width="2"/>';
-const time13=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-add13(0,'rounding',false,(a,b,c)=>P13('A whole number rounds to '+(100*a+10*b)+' to the nearest ten. Find the largest possible original number.',100*a+10*b+4,'Consider the upper boundary.',100*a+10*b+' + 4'));
-add13(0,'remainder',false,(a,b,c)=>P13('Find the smallest whole number greater than '+(a*b+c%b)+' leaving remainder '+c%b+' when divided by '+b+'.',(a+1)*b+c%b,'Add one divisor.',(a*b+c%b)+' + '+b));
-add13(0,'missingDigit',false,(a,b,c)=>{let x=a%9+1,y=b%10,z=c%10,n=100*x+10*y+z;return P13('A three-digit number starts with '+x+' and ends with '+z+'. Multiplying it by '+b+' gives '+n*b+'. Find its middle digit.',y,'Divide the product by the multiplier.',n*b+' ÷ '+b+' = '+n)});
+register(0,'multiply','Multiply',false,()=>familiar('multiply'),'');
+register(0,'divide','Divide',false,()=>familiar('divide'),'');
+register(0,'order','Order of operations',false,()=>familiar('order'),'');
+register(0,'negative','Temperature changes',false,()=>familiar('negative'),'');
+register(0,'round','Rounding to hundreds',false,()=>familiar('round'),'');
+register(0,'inverse','Missing factor',false,()=>familiar('inverse'),'');
+register(1,'fractionOf','Fraction of an amount',false,()=>familiar('fractionOf'),'');
+register(1,'fractionAdd','Fraction add',false,()=>familiar('fractionAdd'),'');
+register(1,'fractionSubtract','Fraction subtract',false,()=>familiar('fractionSubtract'),'');
+register(1,'multiplyFraction','Multiply fraction',false,()=>familiar('multiplyFraction'),'');
+register(2,'decimalAdd','Decimal subtraction',false,()=>familiar('decimalAdd'),'');
+register(2,'decimalMultiply','Decimal multiply',false,()=>familiar('decimalMultiply'),'');
+register(2,'roundDecimal','Round decimal',false,()=>familiar('roundDecimal'),'');
+register(2,'missingDecimal','Missing decimal',false,()=>familiar('missingDecimal'),'');
+register(2,'decimalDivide','Decimal divide',false,()=>familiar('decimalDivide'),'');
+register(3,'percent','Percent',false,()=>familiar('percent'),'');
+register(3,'increase','Increase',false,()=>familiar('increase'),'');
+register(3,'decrease','Decrease',false,()=>familiar('decrease'),'');
+register(4,'ratioShare','Ratio share',false,()=>familiar('ratioShare'),'');
+register(4,'unitPrice','Unit price',false,()=>familiar('unitPrice'),'');
+register(4,'recipe','Recipe',false,()=>familiar('recipe'),'');
+register(5,'equation','Equation',false,()=>familiar('equation'),'');
+register(5,'expression','Expression',false,()=>familiar('expression'),'');
+register(5,'equationFraction','Equation fraction',false,()=>familiar('equationFraction'),'');
+register(6,'hcf','Highest common factor',false,()=>familiar('hcf'),'');
+register(6,'lcm','Lowest common multiple',false,()=>familiar('lcm'),'');
+register(6,'divisibility','Divisibility',false,()=>familiar('divisibility'),'');
+register(7,'triangleArea','Triangle area',false,()=>familiar('triangleArea'),'area');
+register(7,'rectangle','Missing width',false,()=>familiar('rectangle'),'area');
+register(7,'angles','Triangle angles',false,()=>familiar('angles'),'');
+register(7,'straightAngle','Straight angle',false,()=>familiar('straightAngle'),'');
+register(8,'convert','Litres to millilitres',false,()=>familiar('convert'),'');
+register(8,'mass','Kilograms to grams',false,()=>familiar('mass'),'');
+register(8,'distance','Distance',false,()=>familiar('distance'),'');
+register(9,'mean','Recover a score',false,()=>familiar('mean'),'');
+register(9,'range','Range',false,()=>familiar('range'),'');
+register(9,'missingMean','Missing mean',false,()=>familiar('missingMean'),'');
+register(10,'change','Shopping change',false,()=>familiar('change'),'');
+register(10,'multiCost','Mixed prices',false,()=>familiar('multiCost'),'');
+register(10,'tickets','Tickets',false,()=>familiar('tickets'),'');
+register(10,'discountCost','Discount cost',false,()=>familiar('discountCost'),'');
+register(11,'reverse','Reverse operations',false,()=>familiar('reverse'),'');
+register(11,'odd','Consecutive odd numbers',false,()=>familiar('odd'),'');
+register(11,'probability','Complementary probability',false,()=>familiar('probability'),'');
+register(1,'fractionReverse','Tank capacity',true,()=>familiar('fractionReverse'),'');
+register(3,'reversePercent','Reverse percent',true,()=>familiar('reversePercent'),'');
+register(4,'ratioDifference','Ratio difference',true,()=>familiar('ratioDifference'),'');
+register(5,'bothSides','Both sides',true,()=>familiar('bothSides'),'');
+register(6,'sequence','Growing differences',true,()=>familiar('sequence'),'');
+register(7,'composite','L-shaped area',true,()=>familiar('composite'),'area');
+register(11,'handshakes','Handshakes',true,()=>familiar('handshakes'),'');
+function add13(t,id,hard,fn){
+  const name=id.replace(/[A-Z]/g,x=>' '+x.toLowerCase());
+  register(t,'v13-'+id,name[0].toUpperCase()+name.slice(1),true,()=>fn(r(8,45),r(2,10),r(2,9)));
+}
+const P13=item;
 add13(1,'reverseFraction',true,(a,b,c)=>P13('A box loses one third of its sweets, then half of what remains. After '+b+' more sweets are removed, '+a+' remain. How many were there at first?',3*(a+b),'Work backwards: add the last removal, double, then multiply by 3/2.','('+a+' + '+b+') × 3'));
-add13(1,'tankFraction',false,(a,b,c)=>P13('A tank is three quarters full. Adding '+a*b+' litres fills it. Then '+a+' litres are removed. How many litres remain?',4*a*b-a,'The added amount is one quarter of capacity.',4*a*b+' − '+a,'litres'));
-add13(1,'fractionDifference',false,(a,b,c)=>P13('Find the difference between '+(a+b)+'/'+a+' and '+b+'/'+(2*a)+'.',(2*a+b)/(2*a),'Use denominator '+2*a+'.','('+2*(a+b)+' − '+b+')/'+(2*a)));
 add13(1,'fractionSpend',true,(a,b,c)=>P13('You spend half your money, then one quarter of the remaining money. You have £'+3*a*b+' left. How much did you start with?',8*a*b,'The remaining fraction is 1/2 × 3/4 = 3/8.',3*a*b+' × 8 ÷ 3','£'));
-add13(2,'decimalInverse',false,(a,b,c)=>P13('A number multiplied by '+(b/10).toFixed(1)+' gives '+(a*b/100).toFixed(2)+'. Find the original number plus '+(c/10).toFixed(1)+'.',(a+c)/10,'Divide first, then add.',(a/10).toFixed(1)+' + '+(c/10).toFixed(1)));
-add13(2,'decimalChain',false,(a,b,c)=>P13('Calculate ('+(a/10).toFixed(1)+' + '+(b/10).toFixed(1)+') × '+(c/10).toFixed(1)+' ÷ 0.5',(a+b)*c/50,'Brackets first; dividing by 0.5 doubles the result.',(a+b)+' × '+c+' ÷ 50'));
-add13(2,'roundDecimal',false,(a,b,c)=>P13('A number with two decimal places rounds to '+((a*10+b)/10).toFixed(1)+' to the nearest tenth. Find the smallest possible number.',(a*10+b)/10-.05,'Subtract 0.05.',((a*10+b)/10).toFixed(1)+' − 0.05'));
-add13(3,'reverseIncrease',false,(a,b,c)=>P13('After a 15% increase, a bill is £'+23*a*b+'. Find the original bill.',20*a*b,'The final bill is 115% of the original.',23*a*b+' ÷ 1.15','£'));
-add13(3,'discountCompare',false,(a,b,c)=>P13('Two shops sell an item originally priced £'+20*a*b+'. One offers 20% off and the other 35% off. How much cheaper is the second?',3*a*b,'Compare the discounts.',20*a*b+' × 0.15','£'));
 add13(3,'doubleChange',true,(a,b,c)=>P13('A price increases by 20%, then falls by 25% of the increased price. The final price is £'+9*a*b+'. Find the original price.',10*a*b,'The final price is 1.2 × 0.75 = 0.9 of the original.',9*a*b+' ÷ 0.9','£'));
 add13(3,'doubleDiscount',true,(a,b,c)=>P13('An item costs £'+20*a*b+'. It is discounted by 10%, then by a further 20%. How much money is saved altogether?',20*a*b*.28,'The remaining fraction is 0.9 × 0.8 = 0.72.',20*a*b+' × 0.28','£'));
-add13(4,'ratioDifference',false,(a,b,c)=>P13('Two amounts are in ratio '+b+':'+(b+c)+'. Their difference is '+a*c+' g. Find their total.',a*(2*b+c),'The difference is '+c+' equal parts.',a+' × '+(2*b+c),'g'));
 add13(4,'ratioRestore',false,(a,b,c)=>P13('Juice and water are mixed 2:5 to make '+7*a*b+' ml. Then '+2*c+' ml of juice is added. How much water must be added to restore the ratio?',5*c,'For every two parts juice add five parts water.',2*c+' × 5 ÷ 2','ml'));
 add13(4,'ratioSwitch',false,(a,b,c)=>P13('Red and blue counters are in ratio 3:5. There are '+8*a*b+' counters. '+a+' blue counters are replaced by red ones. How many blue counters remain?',5*a*b-a,'Find the initial blue count.',5*a*b+' − '+a));
 add13(5,'coins',false,(a,b,c)=>P13('A purse contains '+(a+b)+' coins, all 10p or 20p. Their total value is '+(10*a+20*b)+'p. How many 20p coins are there?',b,'Assume initially all coins are 10p.',10*b+' ÷ 10'));
-add13(5,'age',false,(a,b,c)=>P13('Two people have ages in ratio 2:3. Their ages total '+5*a+' years. What will the difference between their ages be in '+b+' years?',a,'The age difference stays the same.',5*a+' ÷ 5','years'));
-add13(5,'digitEquation',false,(a,b,c)=>{let x=a%9+1,y=b%10;return P13('A two-digit number has digits summing to '+(x+y)+'. Its tens digit minus its units digit equals '+(x-y)+'. Find the number.',10*x+y,'Add the sum and difference to find twice the tens digit.','Tens '+x+', units '+y)});
 add13(6,'rows',false,(a,b,c)=>P13('Four rows contain '+(4*a+6*b)+' flowers. Each row has '+b+' more than the preceding row. How many are in the first row?',a,'The extra flowers are 0, 1, 2 and 3 times the difference.','('+(4*a+6*b)+' − '+6*b+') ÷ 4'));
-add13(6,'alternating',false,(a,b,c)=>P13('A sequence starts '+a+', '+(a+b)+', '+(a+b-c)+', '+(a+2*b-c)+', '+(a+2*b-2*c)+'. Continue the alternating rule to find term 9.',a+4*b-4*c,'Alternate adding '+b+' and subtracting '+c+'.',a+' + 4 × '+b+' − 4 × '+c));
-add13(6,'bells',false,(a,b,c)=>P13('Two bells ring every '+b+' and '+c+' minutes. They ring together now. How many minutes until the '+a+'th time they ring together again?',a*b*c/gcd(b,c),'Find the lowest common multiple.',a+' × '+b*c/gcd(b,c),'minutes'));
-add13(7,'sharedEdges',false,(a,b,c)=>P13('Three identical rectangles are joined along their vertical edges. Each is '+a+' cm wide and '+b+' cm high. Find the outside perimeter.',6*a+2*b,'Count only the outer boundary.','2 × ('+3*a+' + '+b+')','cm',S13(R13(35,65,90,80)+R13(125,65,90,80)+R13(215,65,90,80)+T13(80,55,a+' cm')+T13(17,110,b+' cm'))));
-add13(7,'parallel',false,(a,b,c)=>{let k=25+2*a;return P13('The horizontal lines are parallel. Find angle x.',180-k,'Co-interior angles add to 180°.', '180 − '+k,'°',S13('<path d="M25 55H315M25 145H315M105 15L235 195" stroke="#38851e" stroke-width="3" fill="none"/>'+T13(190,80,k+'°')+T13(245,130,'x')))});
-add13(7,'corner',true,(a,b,c)=>P13('A rectangular corner is removed from a rectangle of width '+(a+b)+' cm and height '+(a+c)+' cm. Find the perimeter of the remaining L shape.',2*(2*a+b+c),'Removed outer edges are replaced by equal inner edges.','2 × ('+(a+b)+' + '+(a+c)+')','cm',S13('<path d="M35 30H300V100H180V175H35Z" fill="#d9edc6" stroke="#38851e" stroke-width="2"/>'+T13(168,20,(a+b)+' cm')+T13(16,104,a+c))));
-add13(7,'overlap',true,(a,b,c)=>P13('Two rectangles cover '+a*b+' cm² and '+a*c+' cm². Their overlap covers '+a+' cm². Find the total area covered by either rectangle.',a*(b+c-1),'Subtract the overlap once.',a*b+' + '+a*c+' − '+a,'cm²',S13(R13(35,35,170,110,'#a7d8f0')+'<rect x="150" y="75" width="155" height="110" fill="#edc477" fill-opacity=".65" stroke="#ba801a"/>'+T13(90,95,a*b)+T13(235,130,a*c)+T13(177,110,a))));
-add13(7,'frame',true,(a,b,c)=>{let n=a+2*b;return P13('A square garden has side '+n+' m. A border '+b+' m wide runs around the inside. Find the border area.',n*n-a*a,'Subtract the inner square area.',n+'² − '+a+'²','m²',S13(R13(80,15,180,180)+R13(115,50,110,110,'white')+T13(170,12,n+' m')+T13(170,39,b+' m')))});
-add13(7,'reflect',false,(a,b,c)=>{let m=b,x=m-(a%15+1);return P13('Point A ('+x+', '+c+') is reflected across x = '+m+'. Find the new x-coordinate.',2*m-x,'Keep the distance from the mirror line unchanged.',2*m+' − ('+x+')')});
-add13(8,'train',true,(a,b,c)=>{let start=570+a,travel=20+b,gap=c+12,walk=b,deadline=start+travel+gap+5,ds=[start,start+gap,start+gap*2];return P13('You must arrive by '+time13(deadline)+'. Walking to the station takes '+walk+' minutes. How many minutes after 09:00 is the latest you can leave home?',ds[1]-walk-540,'Choose the latest train arriving by the deadline, then subtract the walk.',time13(ds[1])+' − '+walk+' minutes = '+time13(ds[1]-walk),'minutes',S13('<path d="M10 30H330V180H10Z M10 80H330 M10 130H330 M100 30V180 M177 30V180 M254 30V180" fill="none" stroke="#64748b"/>'+T13(55,60,'Train')+T13(55,110,'Departs')+T13(55,160,'Arrives')+ds.map((v,i)=>T13(138+77*i,60,'ABC'[i])+T13(138+77*i,110,time13(v))+T13(138+77*i,160,time13(v+travel))).join('')))});
-add13(8,'journeyGraph',true,(a,b,c)=>{let first=a,final=a+b,stop=15;return P13('The distance-time graph shows a journey. Find the speed during the final moving section.',b*6,'Use distance gained in the final 10 minutes.',b+' ÷ (10/60)','km/h',S13('<path d="M40 20V175H315" stroke="#475569" fill="none"/><path d="M40 175L144 '+(175-first*125/final)+'H196L300 50" stroke="#38851e" stroke-width="3" fill="none"/>'+T13(18,50,final)+T13(18,175,0)+T13(18,175-first*125/final,first)+T13(40,192,0)+T13(144,192,10)+T13(196,192,stop)+T13(300,192,stop+10)+T13(170,208,'Minutes')+T13(18,15,'km')))});
-add13(8,'averageTrip',false,(a,b,c)=>P13('A cyclist covers '+a*b+' km in '+b*15+' minutes, then '+a*c+' km in '+c*30+' minutes. Find the average speed for the entire journey.',4*a*(b+c)/(b+2*c),'Divide total distance by total time in hours.',a*(b+c)+' ÷ '+((b+2*c)/4),'km/h'));
-add13(9,'table',false,(a,b,c)=>P13('Monday sales total '+(a+b+c)+'. Find the missing number x in the table.',a+b,'Subtract Monday pen sales from its total.',(a+b+c)+' − '+c,'',S13('<path d="M15 20H325V185H15Z M15 75H325 M15 130H325 M115 20V185 M220 20V185" fill="none" stroke="#64748b"/>'+T13(65,52,'Day')+T13(167,52,'Books')+T13(272,52,'Pens')+T13(65,105,'Mon')+T13(167,105,'x')+T13(272,105,c)+T13(65,160,'Tue')+T13(167,160,b)+T13(272,160,a))));
-add13(9,'pictogram',false,(a,b,c)=>{let k=c,ns=[a%5+1,b%5+1,a%5+1+b%5+1];return P13('Each star represents '+k+' stickers. How many more stickers were collected on Tuesday and Wednesday together than on Monday?',2*ns[1]*k,'Count symbols and multiply by the key.',2*ns[1]+' × '+k,'',S13(ns.map((n,i)=>T13(35,40+55*i,['Mon','Tue','Wed'][i])+T13(190,40+55*i,'★'.repeat(n))).join('')+T13(170,200,'★ = '+k+' stickers')))});
 add13(9,'weightedMean',true,(a,b,c)=>P13('The mean score of '+a+' pupils is '+b+'. Another '+c+' pupils each score '+(b+4)+'. Find the new overall mean as a fraction or decimal.',(a*b+c*(b+4))/(a+c),'Combine total scores, not group means.',(a*b+c*(b+4))+' ÷ '+(a+c)));
-add13(9,'missingMean',true,(a,b,c)=>P13('Five numbers have mean '+a+'. Four numbers are '+(a-b)+', '+a+', '+(a+c)+' and '+(a+b)+'. Find the fifth number.',a-c,'The total is five times the mean.',5*a+' − '+(4*a+c)));
 add13(10,'bulk',false,(a,b,c)=>P13('A shop offers buy 3 get 1 free on pencils costing '+c+'p each. Find the minimum cost of '+(4*a+b)+' pencils.',(4*a+b-Math.floor((4*a+b)/4))*c,'Every complete group of four contains one free pencil.',(4*a+b-Math.floor((4*a+b)/4))+' × '+c,'p'));
-add13(10,'flow',false,(a,b,c)=>P13('A tank contains '+a*b+' litres. Water flows in at '+(b+c)+' litres per minute and out at '+c+' litres per minute. How much is in the tank after '+a+' minutes, assuming sufficient capacity?',2*a*b,'Find the net flow, then multiply by time.',a*b+' + '+a+' × '+b,'litres'));
 add13(10,'budget',false,(a,b,c)=>P13('A class has £'+5*a*b+' for a trip. Transport costs £'+2*a*b+' and each of '+a+' pupils needs a £'+b+' ticket. How much is left?',2*a*b,'Subtract both expenses.',5*a*b+' − '+2*a*b+' − '+a*b,'£'));
-add13(11,'routes',true,(a,b,c)=>{let x=2+a%6,y=2+b%5,n=1;for(let i=1;i<=y;i++)n=n*(x+i)/i;return P13('On the grid, move only right or up from A to B. How many shortest routes are possible?',Math.round(n),'Add the two arriving route counts at each junction.','Choose '+y+' upward moves among '+(x+y)+' moves.','',S13(Array.from({length:x+1},(_,i)=>'<path d="M'+(30+280*i/x)+' 25V180" stroke="#94a3b8"/>').join('')+Array.from({length:y+1},(_,i)=>'<path d="M30 '+(25+155*i/y)+'H310" stroke="#94a3b8"/>').join('')+T13(18,195,'A')+T13(322,20,'B')))});
-add13(11,'password',true,(a,b,c)=>P13('A code uses one letter chosen from '+(a%26+1)+' letters, two different digits chosen from '+b+' digits, then one symbol chosen from '+c+' symbols. How many codes are possible?',(a%26+1)*b*(b-1)*c,'The second digit has one fewer choice; multiply by the symbol choices.',(a%26+1)+' × '+b+' × '+(b-1)+' × '+c));
+add13(10,'flow',false,(a,b,c)=>P13('A tank contains '+a*b+' litres. Water flows in at '+(b+c)+' litres per minute and out at '+c+' litres per minute. How much is in the tank after '+a+' minutes, assuming sufficient capacity?',2*a*b,'Find the net flow, then multiply by time.',a*b+' + '+a+' × '+b,'litres'));
 add13(11,'teams',false,(a,b,c)=>P13('A club has '+a+' girls and '+b+' boys. A team has one girl and one boy. Exactly '+c+' distinct pairs are forbidden. How many teams are possible?',a*b-c,'Multiply choices, then subtract the forbidden pairs.',a*b+' − '+c));
-const pool13=[...nonrepeatPool,...plusSpecs];
-function build13(x){if(!plusBuilders[x[2]])return {...buildUnique(x),hard:false};return {...plusBuilders[x[2]](r(8,49),r(2,10),r(2,9)),t:x[0],level:2,adv:true,id:x[2],hard:x[3]}}
-const plan13=[[0,0],[1,0],[2,0],[3,0],[4,0],[8,0],[0,1],[2,1],[5,1],[6,1],[7,1],[10,1],[0,2],[1,2],[1,2,true],[2,2],[3,2,true],[4,2],[5,2],[6,2],[7,2],[7,2,true],[7,2],[8,2,true],[8,2],[9,2],[9,2,true],[10,2],[11,2],[11,2,true]];
-function pick13(pool,seen,used){let choices=pool.filter(x=>!used.has(x[2]));if(!choices.length)choices=pool;if(!choices.length)throw Error('No suitable questions');for(let i=0;i<5000;i++){let q=build13(choices[r(0,choices.length-1)]),k=questionKey(q);if(!seen.has(k)){seen.add(k);used.add(q.id);return q}}throw Error('Fresh combinations exhausted in '+topics[pool[0][0]]+'. Progress is safe.')}
-function makeDaily(seen=new Set()){let used=new Set();return plan13.map(([t,l,hard])=>pick13(pool13.filter(x=>x[0]===t&&x[1]===l&&!!x[3]===!!hard),seen,used))}
-function question(t,adv,seen=new Set(),used=new Set()){let pool=pool13.filter(x=>x[0]===t&&(x[1]===2)===!!adv);if(!pool.length)pool=pool13.filter(x=>x[0]===t);return pick13(pool.length?pool:pool13,seen,used)}
+add13(5,'digitEquation',false,(a,b,c)=>{let x=a%9+1,y=b%10;return P13('A two-digit number has digits summing to '+(x+y)+'. Its tens digit minus its units digit equals '+(x-y)+'. Find the number.',10*x+y,'Add the sum and difference to find twice the tens digit.','Tens '+x+', units '+y)});
+
+// Paper-style tasks. Each builder generates the givens, working and diagram together.
+const choose = xs => xs[r(0,xs.length-1)];
+const seq = (n,f)=>Array.from({length:n},(_,i)=>f(i));
+const grid = (head,...rows)=>'<div class="table"><table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const fig=(alt,body,h=200)=>'<svg viewBox="0 0 360 '+h+'" role="img" aria-label="'+alt+'"><g font-size="15" fill="#233a51" text-anchor="middle">'+body+'</g></svg>';
+const labelAt=(x,y,v)=>'<text x="'+x+'" y="'+y+'">'+v+'</text>';
+const line=(d,fill='none',color='#266d65',width=2)=>'<path d="'+d+'" stroke="'+color+'" fill="'+fill+'" stroke-width="'+width+'" stroke-linejoin="round"/>';
+const cuboid=(a,b,c,mid='')=>fig('Cuboid, front width '+a+', depth '+b+', height '+c+' cm',
+  line('M70 69H237V164H70Z','#d6f5ed')+line('M70 69L130 22H297L237 69Z','#ecfcf9')+line('M237 69L297 22V117L237 164Z','#9eddd0')+
+  labelAt(154,187,a+' cm')+labelAt(302,158,b+' cm')+labelAt(39,121,c==='x'?'x':c+' cm')+labelAt(154,122,mid));
+register(7,'cuboid','Volume of a cuboid',false,()=>{
+  const a=r(8,29),b=r(3,11),c=r(3,14);
+  return item('What is the volume of this cuboid?',a*b*c,'Start with the area of its base.',a+' × '+b+' = '+a*b+' cm². Multiply by '+c+' cm.','cm³',cuboid(a,b,c),[a*b,a*c,2*(a*b+b*c+c*a),a+b+c]);
+},'volume');
+register(7,'reverseVolume','Missing height',false,()=>{
+  const a=r(5,21),b=r(3,13),c=r(3,16);
+  return item('The volume is '+a*b*c+' cm³. Find the missing height x.',c,'How much volume does each 1 cm layer hold?',a*b*c+' ÷ ('+a+' × '+b+') = '+c,'cm',cuboid(a,b,'x'));
+},'volume');
+register(7,'fill','Water level',true,()=>{
+  const a=5*r(5,12),b=4*r(3,8),c=r(6,17),k=r(2,c-2);
+  return item('A tank is filled to the brim. After '+(a*b*k/1000)+' litres of water are removed, how deep is the water? Use the internal dimensions shown.',c-k,'One litre is 1,000 cm³. Work out how far the level falls.',a*b*k+' ÷ '+(a*b)+' = '+k+' cm removed. '+c+' − '+k+' = '+(c-k)+'.','cm',cuboid(a,b,c),[k,c,c+k,a*b]);
+},'volume');
+register(7,'packing','Fit whole cubes',true,()=>{
+  const k=r(2,6),a=r(4,9)*k+r(1,k-1),b=r(3,7)*k+r(1,k-1),c=r(2,6)*k;
+  const ns=[a,b,c].map(n=>Math.floor(n/k));
+  return item('A box has the internal measurements shown. How many whole cubes of side '+k+' cm fit in straight rows and layers, with their faces parallel to the box?',ns[0]*ns[1]*ns[2],'Count whole cubes along each edge separately.','Ignore leftover strips. The counts are '+ns.join(' × ')+'.','cubes',cuboid(a,b,c),[Math.floor(a*b*c/k**3),ns[0]*ns[1],(ns[0]+1)*ns[1]*ns[2],a*b*c]);
+},'volume');
+register(7,'reverseRectangle','Perimeter to area',true,()=>{
+  const k=r(2,5),w=r(4,33),extra=r(1,8),l=k*w+extra,p=2*(l+w);
+  return item('The perimeter is '+p+' cm. The length is '+extra+' cm more than '+k+' times the width. Find the area.',l*w,'Halve the perimeter and remove the extra centimetres.','Width = ('+p+' ÷ 2 − '+extra+') ÷ '+(k+1)+' = '+w+'. Length = '+l+'. Multiply the sides.','cm²',fig('Rectangle with width w and length '+k+'w plus '+extra,line('M72 45H312V143H72Z','#d9f4e9')+labelAt(192,31,k+'w + '+extra+' cm')+labelAt(43,99,'w')+labelAt(192,101,'P = '+p+' cm'),166),[l+w,k*w*w,w*w,l*2]);
+},'area');
+register(7,'tiles','Shared boundaries',true,()=>{
+  const s=r(6,30),k=r(1,s-2),d=74*(1-k/s);
+  let body='';
+  for(let i=0;i<3;i++){
+    const x=63+i*d,y=170-i*51;
+    body+=line('M'+x+' '+y+'h74v-51h-74Z','#d6f5ed');
+    if(i)body+=line('M'+x+' '+y+'h'+(74-d),'none','#d45717',4);
+  }
+  return item('Three identical square tiles have side '+s+' cm. Each orange joint is '+k+' cm long. What is the outside perimeter of the whole shape?',12*s-4*k,'A joint hides a length on each of two tiles.','Start with 12 × '+s+'. Remove 2 × '+k+' at each of two joints.','cm',fig('Three squares in a staircase with two shared edges',body+labelAt(100,191,s+' cm')),[12*s,12*s-2*k,12*s-k,8*s]);
+},'shape');
+register(7,'scaleArea','Similar hexagons',true,()=>{
+  const n=r(2,4),small=r(5,85);
+  const hex=(rad,fill)=>line('M'+seq(6,i=>(180+rad*Math.cos(i*Math.PI/3))+','+(100+rad*Math.sin(i*Math.PI/3))).join('L')+'Z',fill);
+  return item('These are regular hexagons. Each outer side is '+n+' times as long as an inner side. The whole outer hexagon has area '+n*n*small+' cm². What is the shaded area?',small,'How does scaling both width and height affect area?','The area factor is '+n+' × '+n+'. Divide '+n*n*small+' by '+n*n+'.','cm²',fig('Nested regular hexagons with a shaded centre',hex(103,'#fff')+hex(103/n,'#64cbb0')),[n*small,(n*n-1)*small,small*n*n,small/(n*n)]);
+},'area');
+register(7,'mirror','Mirror coordinates',true,()=>{
+  const x=r(2,8),y=r(1,4),m=r(y+1,Math.floor((10+y)/2)),f=r(1,3);
+  let body=seq(11,i=>line('M80 '+(190-i*17)+'h170M'+(80+17*i)+' 20v170','none','#cfdfdc',1)+labelAt(80+i*17,207,i)+labelAt(64,195-i*17,i)).join('');
+  body+=line('M'+(80+(x-2)*17)+' '+(190-17*y)+'h34l17 17h-68Z','#a8e8d6')+'<g stroke-dasharray="5 4">'+line('M76 '+(190-m*17)+'h182','none','#b14718')+'</g>'+labelAt(304,195-17*m,'mirror')+labelAt(80+x*17+13,191-17*y,'A')+'<circle cx="'+(80+x*17)+'" cy="'+(190-y*17)+'" r="3"/>';
+  return item('Reflect the shape in the dashed line, then move it '+f+' unit'+(f===1?'':'s')+' down. What is the final y-coordinate of A?',2*m-y-f,'The reflected point is the same distance above the line.','A starts at y = '+y+'. Reflect to '+(2*m-y)+', then subtract '+f+'.','',fig('A at ('+x+', '+y+'), mirror line y = '+m,body,216),[2*m-y,y-f,m+f,x]);
+},'shape');
+register(7,'reflex','Moving clock hands',true,()=>{
+  const hr=r(1,11),min=r(1,11)*5,H=30*hr+min/2,M=6*min,d=Math.abs(H-M);
+  const pos=(deg,len)=>[180+len*Math.sin(deg*Math.PI/180),100-len*Math.cos(deg*Math.PI/180)];
+  const hand=(a,len,w)=>line('M180 100L'+pos(a,len).join(' '),'none','#255051',w);
+  return item('At '+hr+':'+String(min).padStart(2,'0')+', what is the larger angle between the clock hands?',Math.max(d,360-d),'The short hand moves half a degree each minute.','From 12, the hands turn '+H+'° and '+M+'°. Their difference is '+d+'°. Compare it with '+(360-d)+'°.','°',fig('Clock showing '+hr+' hours '+min+' minutes','<circle cx="180" cy="100" r="96" fill="#effbf5" stroke="#266d65"/>'+seq(12,i=>{let [x,y]=pos(30*(i+1),78);return labelAt(x,y+5,i+1)}).join('')+hand(H,46,6)+hand(M,66,3)));
+},'shape');
+register(8,'connections','Timetable planning',true,()=>{
+  const walk=r(4,14),end=r(3,12),start=r(455,595),wait=r(7,14),travel=r(23,37);
+  const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  let dep=[start,start+wait,start+wait+7,start+wait+12,start+wait+20];
+  const use=choose([1,3]),arr=dep.map((m,i)=>m+travel+(i===2?5:0)),limit=arr[use]+end+r(0,4);
+  const ans=dep[use]-walk;
+  return item('It takes '+walk+' minutes to walk to Oak and '+end+' minutes from Elm to school. You must arrive at school by '+clock(limit)+'. What is the latest time you can leave home? You can board at departure time. Enter four digits, e.g. 0805.',Number(clock(ans).replace(':','')),'Subtract the final walk first. Ignore trains that do not stop at Elm.','At Elm by '+clock(limit-end)+'. Take train '+('ABCDE'[use])+' at '+clock(dep[use])+'. Leave home at '+clock(ans)+'.','',grid(['Station','A','B','C','D','E'],['Oak',...dep.map(clock)],['Elm',...arr.map((v,i)=>i===2?'–':clock(v))]));
+});
+register(9,'running','Cumulative totals',true,()=>{
+  const a=r(4,16),b=r(3,12),c=r(2,11),d=r(6,14),e=r(2,10),vs=[a,a+b,a+b+c,a+b+c+d,a+b+c+d+e];
+  return item('The chart shows running totals. What was the mean number of points scored per round in rounds 3, 4 and 5 only?',(c+d+e)/3,'Take the total after round 2 away from the final total.','('+vs[4]+' − '+vs[1]+') ÷ 3.','points',fig('Cumulative points by round: '+vs.join(', '),vs.map((v,i)=>{let h=v*133/vs[4];return line('M'+(28+i*64)+' 166v-'+h+'h42v'+h+'Z','#9de4ce')+labelAt(49+i*64,158-h,v)+labelAt(49+i*64,188,'R'+(i+1))}).join('')));
+});
+register(9,'sales','Two-way tables',true,()=>{
+  const a=r(11,32),b=r(8,24),c=r(12,36),d=r(9,26),e=r(14,21),f=r(11,28);
+  return item('The table shows items sold. How many more books than pens were sold on Tuesday?',f+20-d,'Use the totals to fill the two gaps in the Tuesday row.','Tuesday books = '+(c+f+20)+' − '+c+'. Tuesday pens = '+(a+d)+' − '+a+'. Then subtract.','',grid(['Day','Pens','Cards','Books','Total'],['Mon',a,'?',c,a+b+c],['Tue','?',e,'?',d+e+f+20],['Both',a+d,b+e,c+f+20,'?']));
+});
+register(11,'spinner','Spinner and die',true,()=>{
+  const vs=seq(5,()=>r(1,6)),goal=r(5,10),wins=vs.filter(v=>goal-v>=1&&goal-v<=6).length;
+  if(wins===0||wins===5)return null;
+  const pt=(i,d)=>[180+d*Math.sin(i*Math.PI*2/5),100-d*Math.cos(i*Math.PI*2/5)];
+  return item('Spin once and roll a fair die numbered 1 to 6. All five sectors are equally likely. What is the probability of a total of '+goal+'?',wins/30,'For each sector, check whether the die can make the required total.','There are 5 × 6 = 30 outcomes. '+wins+' sectors each have one matching die face.','',fig('Spinner labelled '+vs.join(', '),vs.map((v,i)=>{const [x,y]=pt(i+.5,56);return line('M180 100L'+pt(i,92)+'A92 92 0 0 1 '+pt(i+1,92)+'Z',['#ffdabb','#c0eddf','#dddafa','#fceaaf','#bdecff'][i])+labelAt(x,y+6,v)}).join('')),[wins/5,wins/6,(wins+1)/30,(wins-1)/30]);
+});
+
+
+register(0,'powers','Brackets and powers',true,()=>{
+ const a=r(3,12),b=r(2,10),n=r(2,8);
+ return item('The box is a positive number less than '+(a+b)+'. Find its value: ('+(a+b)+' − □)² + '+n*n+' = '+(a*a+n*n),b,'Undo the addition, then find the square root. The box must be less than '+(a+b)+'.','The square is '+a*a+'. Its positive root is '+a+'. Subtract '+a+' from '+(a+b)+'.');
+});
+register(0,'carry','Hidden digit multiplication',true,()=>{
+ const a=r(2,9),b=r(1,9),c=r(1,9),product=(10*a+c)*(10*b+c);
+ return item('Each diamond is the same digit. What is it?  '+a+'◆ × '+b+'◆ = '+product,c,'Which digits have squares ending in '+product%10+'? Test those possibilities.',(10*a+c)+' × '+(10*b+c)+' = '+product+'.');
+});
+register(1,'remaining','Fractions of different amounts',true,()=>{
+ const m=r(3,6),n=r(3,8),k=r(2,12),left=(m-1)*(n-1)*k;
+ return item('A club gives away 1/'+m+' of its badges, then 1/'+n+' of the badges left. It still has '+left+'. How many were there originally?',k*m*n,'Work backwards. What fraction survived the second giveaway?',left+' ÷ '+(n-1)+' × '+n+' = '+(m-1)*n*k+'. Now divide by '+(m-1)+' and multiply by '+m+'.','badges','',[left*m*n,left+(m+n)*k,(m-1)*n*k,m*(n-1)*k]);
+});
+register(1,'fractionGap','Missing fraction',false,()=>{
+ const b=r(3,15),k=r(2,6),n=r(1,b-1);
+ return item('What fraction must be added to 1/'+(b*k)+' to make '+n+'/'+b+'?',(n*k-1)/(b*k),'Write both fractions with denominator '+b*k+'.',n+'/'+b+' = '+n*k+'/'+(b*k)+'. Subtract one part.','','',[(n*k+1)/(b*k),n/(b*k),(n-1)/b,n/b]);
+});
+register(2,'between','Strict decimal bounds',true,()=>{
+ const a=r(12,86),n=r(3,9),b=a+r(3,12);
+ return item('A number has exactly two decimal places and lies strictly between '+(a/100).toFixed(2)+' and '+(b/100).toFixed(2)+'. What is the greatest possible result when it is multiplied by '+n+'?',(b-1)*n/100,'The upper endpoint is excluded. Find the largest allowed hundredth.',(b-1)/100+' × '+n,'','',[b*n/100,a*n/100,(a+1)*n/100,(b-1)/100]);
+});
+register(2,'ribbon','Decimal lengths',true,()=>{
+ const a=r(26,68),b=r(13,39),k=r(3,11),n=k*a+b;
+ return item('A roll contains '+(n/100).toFixed(2)+' m of ribbon. A pupil cuts '+k+' lengths of '+a+' cm each. How many metres remain?',b/100,'Use centimetres for the subtraction.','('+n+' − '+k+' × '+a+') ÷ 100','m','',[b,b/10,k*a/100,n/100]);
+});
+register(3,'sale','Undo two reductions',true,()=>{
+ const a=r(4,38)*10,p=choose([10,20,30,40]),q=choose([15,25,35]),val=a*(100-p)*(100-q)/10000;
+ return item('After a '+p+'% reduction, a shop takes another '+q+'% off the new price. A bag now costs £'+val.toFixed(2)+'. Find the price before either reduction.',a,'Undo the second reduction first.','£'+val.toFixed(2)+' ÷ '+(100-q)/100+' = £'+a*(100-p)/100+'. Divide by '+(100-p)/100+'.','£');
+});
+register(4,'ratioMove','Changing ratios',true,()=>{
+ const k=r(2,12),a=r(2,6),b=r(3,9);
+ return item('The ratio of red to blue beads is '+a+':'+b+'. Moving '+k+' blue beads into the red group changes it to '+(a+1)+':'+(b-1)+'. How many beads are there altogether?',(a+b)*k,'The number of parts stays the same. How large is one part?','One part changes groups, so each part is '+k+'. Multiply by '+(a+b)+'.');
+});
+register(5,'ticketsMix','Two ticket prices',true,()=>{
+ const a=r(3,9),b=a+r(2,8),n=r(16,49),m=r(4,n-4),cost=a*(n-m)+b*m;
+ return item('A theatre sells '+n+' tickets for £'+cost+'. Adults pay £'+b+' and children £'+a+'. How many child tickets were sold?',n-m,'Imagine that everyone paid the adult price.','All adults would cost £'+n*b+'. Each child saves £'+(b-a)+'. Divide the difference of £'+(n*b-cost)+' by '+(b-a)+'.','','',[m,n,n*b-cost,Math.floor(cost/b)]);
+});
+register(6,'pattern','Working backwards in a sequence',true,()=>{
+ const a=r(6,21),b=r(2,a-1),n=r(4,6),vals=[a];
+ while(vals.length<n) vals.push(vals.at(-1)*2-b);
+ return item('Each term is twice the previous term minus '+b+'. Term '+n+' is '+vals.at(-1)+'. What is the first term?',a,'Undo each step by adding '+b+' before halving.','Reading backwards gives '+vals.reverse().join(', ')+'.');
+});
+register(8,'pace','Distance and breaks',true,()=>{
+ const k=r(3,8),a=r(3,8),b=r(2,6),stop=r(6,19);
+ return item('A cyclist rides '+a*k+' km in '+a*10+' minutes and rests for '+stop+' minutes. At the same riding speed she covers another '+b*k+' km. How long is the whole trip, including the rest?',(a+b)*10+stop,'How far does she ride every 10 minutes?',k+' km per 10 minutes. The second ride takes '+b*10+' minutes. Add '+a*10+', '+stop+' and '+b*10+'.','minutes');
+});
+register(10,'ages','Combined ages',true,()=>{
+ const n=r(2,5),a=r(2,6),sum=(a+4)*n+r(3,17),adult=r(39,57),past=sum+adult-(n+1)*a;
+ return item('The ages of '+n+' cousins add up to '+sum+' today. '+a+' years ago, their ages and their aunt’s age added up to '+past+'. How old will their aunt be in '+a+' years?',adult+a,'Include the aunt when counting how many people got older.','Total now = '+past+' + '+(n+1)+' × '+a+' = '+(sum+adult)+'. Subtract '+sum+' and add '+a+'.','years');
+});
+register(11,'passcode','Digit clues',true,()=>{
+ const x=r(1,9),y=r(1,9),z=r(1,9);
+ return item('A four-digit code begins with '+x+' and its third digit is '+z+'. It is even and divisible by 5. The digits total '+(x+y+z)+'. What is the code?',x*1000+y*100+z*10,'Which digit can end a multiple of both 2 and 5?','The final digit is 0. The second digit is '+(x+y+z)+' − '+x+' − '+z+' = '+y+'.');
+});
+register(11,'pairs','Pair combinations',true,()=>{
+ const a=r(6,23),k=r(1,a-2);
+ return item('A café sells '+a+' different snacks. Exactly '+k+' contain nuts. How many pairs of two different snacks include at least one with nuts? Order does not matter.',a*(a-1)/2-(a-k)*(a-k-1)/2,'Count all pairs, then remove pairs containing no nuts.','All pairs: '+a+' × '+(a-1)+' ÷ 2. Subtract '+(a-k)+' × '+(a-k-1)+' ÷ 2.');
+});
+register(8,'ruler','Reading a scale',false,()=>{
+ const a=r(6,53),b=r(a+14,97);
+ return item('How long is the ribbon on this ruler? Give the answer in centimetres.',(b-a)/10,'Read both ends. The ribbon does not start at zero.',b/10+' − '+a/10,'cm',fig('Ribbon from '+a/10+' cm to '+b/10+' cm',line('M20 62H340V109H20Z','#fff2c1')+seq(101,i=>line('M'+(20+3.2*i)+' 62v'+(i%10===0?21:i%5===0?14:8),'none','#214250',1)+(i%10?'':labelAt(20+3.2*i,102,i))).join('')+line('M'+(20+3.2*a)+' 34h'+(3.2*(b-a))+'v25h-'+(3.2*(b-a))+'Z','#71d2bb'),130),[b/10,a/10,(b-a+1)/10,(b-a-1)/10]);
+});
+register(4,'scaleRecipe','Scale a recipe',false,()=>{
+ const n=r(5,12),p=n+r(2,8),g=r(12,29);
+ return item('The recipe makes '+n+' muffins. How much flour is needed to make '+p+' muffins?',g*p,'Start with the flour for one muffin.',g*n+' ÷ '+n+' = '+g+' g. Multiply by '+p+'.','g',grid(['Ingredient','Amount'],['Flour',n*g+' g'],['Butter',n*10+' g'],['Milk',n*14+' ml']),[n*g,p*10,p*14,g]);
+});
+
+
+function shuffle(xs){
+  const a=xs.slice();
+  for(let i=a.length-1;i>0;i--){let j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
+function answerText(v,q){
+  if(q.correct)return q.correct;
+  if(q.id==='focus-prime')return primeList(v).join(' × ');
+  if(q.id==='connections')return String(v).padStart(4,'0');
+  if(q.unit==='£')return '£'+v.toFixed(2);
+  if(!Number.isInteger(v) && (q.t===1||q.id==='spinner'||q.id==='probability'||Math.abs(v*10000-Math.round(v*10000))>1e-7)){
+    for(let d=2;d<=1500;d++)if(Math.abs(Math.round(v*d)-v*d)<1e-8)return Math.round(v*d)+'/'+d;
+  }
+  return String(Number(v.toFixed(8)));
+}
+function markValue(q,value){
+  if(q.correct)return value===q.correct?1:value?0:NaN;
+  let raw=String(value).trim();
+  if(q.id==='focus-prime')return readProduct(raw);
+  if(q.id==='connections'&&!/^\d{1,2}:?[0-5]\d$/.test(raw))return NaN;
+  if(q.id==='connections')raw=raw.replace(/^(\d\d?):([0-5]\d)$/,'$1$2');
+  if(raw.includes(',')&&!/^£?\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw))return NaN;
+  return parseAnswer(raw,q.unit);
+}
+function withChoices(q){
+  const a=q.ans;
+  const step=Number.isInteger(a)?1:q.t===2?.1:.01;
+  let ds=[...(q.distractors||[])];
+  if(q.id==='decimalMultiply')ds.push(a/10,a*10,a*100,a/100);
+  if(q.id==='order')ds.push(a+2,a-2);
+  if(q.id==='round')ds.push(a+100,a-100,a+50,a-50);
+  if(!Number.isInteger(a)&&(q.t===1||q.id==='probability')){
+    let [n,d]=answerText(a,q).split('/').map(Number);
+    if(d)ds.push((n+1)/d,(n-1)/d,n/(d+1),n/(d+2));
+  }
+  if((q.id==='probability'||q.id==='spinner')&&ds.length)ds=ds.filter(x=>x>=0&&x<=1);
+  const offset=r(1,4);
+  ds.push(...seq(5,i=>a+(i-offset)*step),a*2,a/2,a+step*5,a+6*step,a+7*step);
+  let opts=[a];
+  for(let x of ds){
+    if(opts.length===5)break;
+    if(!Number.isFinite(x)||x<0&&a>=0||q.unit==='£'&&Math.abs(x*100-Math.round(x*100))>1e-6)continue;
+    const val=markValue(q,answerText(x,q));
+    if(!Number.isFinite(val)||opts.some(y=>Math.abs(y-val)<1e-8))continue;
+    opts.push(val);
+  }
+  if(opts.length===5)q.choices=shuffle(opts.map(x=>answerText(x,q)));
+  return q;
+}
+function build(spec){
+  for(let k=0;k<80;k++){
+    const x=spec.make();
+    if(x && Number.isFinite(x.ans))return {...x,t:spec.t,id:spec.id,adv:spec.adv,level:spec.adv?2:1,skill:spec.name};
+  }
+  throw Error('Could not generate '+spec.name);
+}
+function report(rows){
+  const n=rows.length,first=rows.filter(x=>x.score===2).length,second=rows.filter(x=>x.score===1).length;
+  const seconds=rows.reduce((s,x)=>s+(x.seconds||0),0);
+  const timed=rows.filter(x=>x.seconds!=null);
+  return {n,first,second,miss:n-first-second,score:2*first+second,pct:n?Math.round(first/n*100):null,seconds,avg:timed.length?Math.round(seconds/timed.length):null};
+}
+function focusAreas(rows){
+  const groups=new Map();
+  for(let x of rows){
+    let k=x.id||x.t+'_'+x.adv;
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(x);
+  }
+  return Array.from(groups.values(),g=>{
+    const last=g.at(-1),s=report(g.slice(-6));
+    return {...s,id:last.id,t:last.t,adv:last.adv,priority:(s.miss*2+s.second)/(s.n+2)+(2-last.score)*.32};
+  }).filter(x=>x.priority>0).sort((a,b)=>b.priority-a.priority);
+}
+// Keep a balanced core, then use recent first-try errors for a few flexible slots.
+function makeSet({count=12,seen=new Set(),recent=[],review=null,adaptive=true}={}){
+  const used=new Set(),keys=new Set(),list=[];
+  const focus=adaptive?focusAreas(recent):[];
+  const prior=new Set(recent.slice(-30).map(x=>x.id));
+  function put(adv,pred=()=>true,preferred){
+    let options=shuffle(bank.filter(b=>b.adv===adv&&!used.has(b.id)&&pred(b)));
+    options.sort((a,b)=>Number(prior.has(a.id))-Number(prior.has(b.id)));
+    if(preferred)options.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
+    let fallback;
+    for(let i=0;i<18;i++)for(const b of options){
+      let q=build(b),k=questionKey(q);
+      if(keys.has(k))continue;
+      if(!seen.has(k)){reserve(q,k);return true}
+      fallback??=[q,k];
+    }
+    if(fallback&&!review&&!['volume','area'].includes(byId.get(fallback[0].id).tag)){
+      const alt=shuffle(bank.filter(b=>b.adv===adv&&!used.has(b.id)&&!b.tag&&(![1,2,10].includes(fallback[0].t)||b.t===fallback[0].t)));
+      for(const b of alt){
+        let q=build(b),k=questionKey(q);
+        if(!seen.has(k)&&(!fallback[0].visual||q.visual)){reserve(q,k);return true}
+      }
+    }
+    if(fallback){reserve(...fallback);return true}
+    return false;
+  }
+  function reserve(q,k){used.add(q.id);keys.add(k);seen.add(k);list.push(q)}
+  if(review){
+    for(let x of review){
+      const b=byId.get(x.id);
+      if(b&&used.has(b.id))continue;
+      put(b?.adv??!!x.adv,s=>s.t===x.t,b?.id);
+      if(list.length===10)break;
+    }
+  }else{
+    const core=[0,1,2,3,4,5,6,8,9,10,11];
+    if(count===18&&Math.random()<.4)core.splice(r(4,8),1,7);
+    put(false,b=>b.tag==='area');
+    put(false,b=>b.tag==='volume');
+    for(let t of [1,2,10,...shuffle(core.filter(x=>![1,2,10].includes(x)))].slice(0,Math.min(11,28-count)))put(false,b=>b.t===t);
+    put(true,b=>['tiles','mirror','reflex','scaleArea','reverseRectangle','fill','packing','composite'].includes(b.id));
+    put(true,b=>b.id==='connections'||b.id==='sales'||b.id==='running');
+    put(true,b=>['remaining','sale','ratioMove','ticketsMix','ages','spinner','v13-reverseFraction'].includes(b.id));
+    let targeted=0;
+    const left=adv=>(adv?count:30-count)-list.filter(x=>x.adv===adv).length;
+    for(let f of focus){
+      if(targeted>=4)break;
+      const s=byId.get(f.id),adv=s?.adv??!!f.adv;
+      if(!left(adv)||used.has(f.id))continue;
+      if(put(adv,b=>b.t===f.t,f.id))targeted++;
+    }
+    for(let adv of [true,false]){
+      for(let t of shuffle(core)){
+        if(!left(adv))break;
+        if(!list.some(x=>x.adv===adv&&x.t===t)&&Math.random()<.76)put(adv,b=>b.t===t);
+      }
+      while(left(adv)>0)if(!put(adv))throw Error('No available template');
+    }
+  }
+  const order=shuffle(list);
+  let mc=0;
+  const candidates=order.filter(x=>x.id!=='connections');
+  candidates.sort((a,b)=>Number(!!b.distractors.length)-Number(!!a.distractors.length));
+  for(let q of candidates){
+    if(mc>=Math.ceil(order.length*.4))break;
+    if(withChoices(q).choices)mc++;
+  }
+  order.forEach(q=>delete q.distractors);
+  if(!review){
+    const regular=order.filter(x=>!x.adv),stretch=order.filter(x=>x.adv);
+    // Interleave challenge questions to keep the final section manageable.
+    return seq(30,i=>Math.floor((i+1)*count/30)>Math.floor(i*count/30)?stretch.pop():regular.pop());
+  }
+  return order;
+}
+
+// Extra practice is deliberately separate from the daily blueprint.
+const drills=[];
+function drill(t,slug,name,make,adv=true){
+ const spec={id:'focus-'+slug,t,name,make,adv};
+ drills.push(spec);byId.set(spec.id,spec);
+}
+function primeList(n){
+ const ps=[];
+ for(let i=2;i<=n;i++)while(n%i===0){ps.push(i);n/=i}
+ return ps;
+}
+function readProduct(raw){
+ let n=1;
+ for(const part of raw.split(/[xX×*·]/)){
+   const m=part.trim().match(/^(\d{1,4})(?:\s*\^\s*([1-9]))?$/);
+   if(!m)return NaN;
+   const p=Number(m[1]);
+   if(p<2||primeList(p).length!==1)return -1;
+   n*=p**Number(m[2]||1);
+ }
+ return n;
+}
+drill(6,'prime','Prime factorisation',()=>{
+ const n=r(25,240),ps=primeList(n);
+ if(ps.length<3)return null;
+ return item('Write '+n+' as a product of prime numbers. Use ×, x or * between factors. You may use powers such as 2^3.',n,'Divide by the smallest prime that fits. Repeat until every factor is prime.',n+' = '+ps[0]+' × '+n/ps[0]+'. Keep splitting composite factors until you have '+ps.join(' × ')+'.');
+},false);
+drill(6,'parity','Odd and even sums',light=>{
+ const n=light?r(6,40):r(100,1500),a=choose([1,1,1,r(2,31)]),b=a+2*n-1;
+ const who=a%2?'even':'odd';
+ return item('Use all whole numbers from '+a+' to '+b+' inclusive. How much larger is the sum of the '+who+' numbers than the sum of the '+(a%2?'odd':'even')+' numbers?',n,'Pair neighbouring numbers. Which number in each pair is bigger?', 'Pair '+a+' with '+(a+1)+', and so on. Each pair adds 1 to the difference. There are ('+b+' − '+a+' + 1) ÷ 2 = '+n+' pairs.');
+});
+drill(6,'digits','Counting digits',()=>{
+ const a=r(105,925),b=a+r(24,68),d=choose([Math.floor(b/100),Math.floor(b/10)%10,r(0,9)]);
+ const counts=[1,10,100].map(place=>seq(b-a+1,i=>Math.floor((a+i)/place)%10).filter(x=>x===d).length);
+ const total=counts.reduce((x,y)=>x+y);
+ return item('A pupil writes every number from '+a+' to '+b+' inclusive. How many times is the digit '+d+' written altogether?',total,'Count the units, tens and hundreds separately. One number can contribute twice or even three times.','Units, tens and hundreds respectively give '+counts.join(' + ')+' = '+total+'.');
+});
+drill(5,'reverse','Reversed digits',()=>{
+ const a=r(1,8),b=r(a+1,9),sum=11*(a+b),gap=9*(b-a),big=r(0,1);
+ return item('A two-digit number and the number made by reversing its digits add up to '+sum+'. Their difference is '+gap+'. Find the '+(big?'larger':'smaller')+' number.',big?10*b+a:10*a+b,'Remove the difference from the total to leave two copies of the smaller number.','('+sum+' − '+gap+') ÷ 2 = '+(10*a+b)+'. Reverse the digits to get '+(10*b+a)+'.');
+});
+drill(5,'machines','Two number machines',light=>{
+ const m=light?2:r(2,4),d=light?2:r(2,4),k=r(3,16),n=k*d,gap=(m*d-1)*k,a=r(2,gap-2),b=gap-a;
+ return item('Two machines start with the same number. One multiplies it by '+m+' then subtracts '+a+'. The other divides it by '+d+' then adds '+b+'. Both give the same result. Find the starting number.',n,'Call the starting number x. Multiply both outputs by '+d+' to remove the division.','The gap before adding or subtracting is '+gap+'. This is '+(m*d-1)+' shares, each worth '+k+'. The start is '+d+' shares. Both answers are '+(k+b)+'.');
+});
+drill(3,'balance','Reverse percentages',light=>{
+ const p=choose(light?[10,20,25,50]:[15,30,35,40,45,60,75]),k=r(2,32),left=k*(100-p);
+ const story=choose([['A club spends','on equipment'],['A charity spends','on supplies'],['A school spends','on books']]);
+ return item(story[0]+' '+p+'% of its budget '+story[1]+'. It has £'+left+' left. How much did it spend?',k*p,'The money left represents '+(100-p)+'%, not the original budget.','£'+left+' ÷ '+(100-p)+' = £'+k+' for 1%. Multiply by '+p+' to find the amount spent.','£','',[left*p/100,k*100,left,k*(100+p)]);
+});
+drill(4,'race','Head-start races',()=>{
+ const m=r(2,5),k=r(5,40),gap=k*(m-1),sport=choose(['run','swim','cycle']),fast=r(0,1);
+ return item('Lea and Sam '+sport+' at steady speeds. Lea is '+m+' times as fast as Sam. Sam starts '+gap+' m closer to the finish. They start at the same time and finish together. How far does '+(fast?'Lea':'Sam')+' '+sport+'?',fast?k*m:k,'Equal times mean the distances are in the same ratio as the speeds.','The lead covers '+(m-1)+' equal parts. Sam covers '+gap+' ÷ '+(m-1)+' = '+k+' m. Lea covers '+k+' × '+m+' = '+k*m+' m.','m');
+});
+drill(11,'ways','Coin combinations',()=>{
+ const coins=choose([[1,2,5],[1,2,10],[1,5,10],[1,2,5,10],[2,5,10]]),n=r(coins.at(-1)+1,25);
+ const dp=Array(n+1).fill(0);dp[0]=1;
+ for(const c of coins)for(let i=c;i<=n;i++)dp[i]+=dp[i-c];
+ const c=coins.at(-1);
+ return item('How many ways can you make exactly '+n+'p using only '+coins.map(x=>x+'p').join(', ')+' coins? You may use any number of each coin. Order does not matter.',dp[n],'Group the possibilities by the number of '+c+'p coins, starting with none.','For 0 to '+Math.floor(n/c)+' of the '+c+'p coins, the numbers of ways to make the rest are '+seq(Math.floor(n/c)+1,i=>{const k=n-i*c;return dp[k]-(dp[k-c]||0)}).join(' + ')+'. Count each combination once.');
+});
+function coinMax(a,b,cap,goal){
+ let best=0,pair;
+ for(let i=0;i*a<=cap;i++)for(let j=0;i*a+j*b<=cap;j++){
+   let total=i*a+j*b;
+   if(total<=best)continue;
+   let possible=false;
+   for(let u=0;u<=i&&u*a<=goal;u++)if((goal-u*a)%b===0&&goal-u*a<=j*b){possible=true;break}
+   if(!possible){best=total;pair=[i,j]}
+ }
+ return [best,pair];
+}
+drill(11,'limit','Avoid an exact payment',()=>{
+ const [a,b]=choose([[20,10],[50,20],[100,50],[10,5],[20,5],[5,2]]),cap=r(3,6)*a+r(0,3)*b,goal=r(1,Math.floor(cap/b)-1)*b;
+ const [best,[i,j]]=coinMax(a,b,cap,goal);
+ if(best<goal)return null;
+ const coin=x=>x===100?'£1':x+'p';
+ return item('A purse holds at most '+cap+'p, using only '+coin(a)+' and '+coin(b)+' coins. Either kind may be absent. What is the greatest total in pence if no selection of these coins can make exactly '+goal+'p?',best,'Try totals from the limit down. For each total, test every possible number of larger coins.','One solution is '+i+' × '+coin(a)+' + '+j+' × '+coin(b)+'. '+(cap===best?'This reaches the limit.':'Every higher attainable total up to '+cap+'p forces a combination worth '+goal+'p.')+' Check by trying 0 to '+i+' large coins towards the payment.','p');
+});
+drill(7,'rect','Smallest tiled perimeter',()=>{
+ const n=r(3,9)*r(4,12),s=r(2,8);let a=Math.floor(Math.sqrt(n));while(n%a)a--;
+ const b=n/a;
+ return item('Arrange all '+n+' square tiles of side '+s+' cm in a rectangular grid with no gaps or overlaps. What is the smallest possible perimeter?',2*(a+b)*s,'List pairs of factors of '+n+'. Which pair is closest together?','Use '+a+' rows of '+b+' tiles. The sides are '+a*s+' cm and '+b*s+' cm. Double their sum.','cm',fig('One square tile of side '+s+' cm',line('M130 16H230V116H130Z','#c6efdf')+labelAt(180,72,'1 tile')+labelAt(180,138,s+' cm'),150));
+});
+drill(7,'squares','Counting hidden squares',()=>{
+ const w=r(3,7),h=r(2,Math.min(5,w)),x=r(1,w-1),y=r(1,h-1),u=Math.min(300/w,190/h),left=180-u*w/2;
+ const counts=seq(h,i=>(w-i)*(h-i));
+ const visual=fig(w+' columns, '+h+' rows. One extra unit square centred at a grid crossing.',
+ seq(w+1,i=>line('M'+(left+i*u)+' 10v'+u*h)).join('')+seq(h+1,i=>line('M'+left+' '+(10+i*u)+'h'+u*w)).join('')+
+ line('M'+(left+(x-.5)*u)+' '+(10+(y-.5)*u)+'h'+u+'v'+u+'h-'+u+'Z'),u*h+20);
+ return item('How many complete squares of all sizes are in the diagram? Count overlapping squares too.',counts.reduce((a,b)=>a+b)+5,'Work from the smallest grid squares to the largest. Then inspect the extra square at the crossing.','The original grid gives '+counts.join(' + ')+' squares. Add the extra square itself and the four smaller squares inside it.','squares',visual);
+});
+function station(area){
+ const a=r(15,24),b=r(6,10),c=r(5,9),d=r(6,10),e=r(6,11),f=r(7,13),w=a+b,h=c+d+e;
+ const diagram=fig('Stepped floor plan. Top, drop, step, right side, inner drop and bottom are '+[a,c,b,d,e,f].join(', ')+' metres.',
+ line('M42 30H224V85H304V148H141V220H42Z','#d5f4eb')+
+ labelAt(133,21,a+' m')+labelAt(200,62,c+' m')+labelAt(264,76,b+' m')+labelAt(328,121,d+' m')+labelAt(166,189,e+' m')+labelAt(91,241,f+' m'),250);
+ const place=choose(['station','museum','library','sports centre']);
+ return item('This is the floor plan of a '+place+'. Calculate its '+(area?'area.':'outside perimeter.'),area?a*c+w*d+f*e:2*(w+h),area?'Split the plan into three horizontal rectangles.':'All rightward lengths together equal all leftward lengths. Do the same vertically.',area?'Top, middle and bottom strips give '+a+' × '+c+' + '+w+' × '+d+' + '+f+' × '+e+'.':'Width = '+a+' + '+b+' = '+w+'. Height = '+c+' + '+d+' + '+e+' = '+h+'. Double their sum.',area?'m²':'m',diagram);
+}
+drill(7,'planP','Stepped perimeters',()=>station(false));
+drill(7,'planA','Stepped areas',()=>station(true));
+drill(8,'whole','Packing whole cubes',light=>{
+ const k=r(3,7),dims=[r(3,6)*k+(light?0:r(1,k-1)),r(3,8)*k,r(3,7)*k],counts=dims.map(x=>Math.floor(x/k));
+ return item('How many '+k+' cm cubes fit in this box in straight rows, with faces parallel to the sides?',counts.reduce((a,b)=>a*b),'Count whole cubes along each edge separately.','Divide each length by '+k+' and discard any leftover centimetres. Multiply '+counts.join(' × ')+'.','cubes',cuboid(...dims));
+});
+drill(5,'input','Two-input rules',light=>{
+ const a=r(3,12),b=r(8,18),k=r(1,3),v=a*(b-k);if(b===15)return null;
+ return item('The machine subtracts a fixed number from B and multiplies the result by A. Find the missing '+(light?'output.':'input A.'),light?v:a,'Divide the first output by A. Compare that with B.','Subtract '+k+' from B. So '+(light?a+' × ('+b+' − '+k+')':v+' ÷ ('+b+' − '+k+')')+' gives the missing value.','',grid(['A','B','Output'],[5,15,5*(15-k)],[4,7,4*(7-k)],[light?a:'?',b,light?'?':v]));
+});
+drill(10,'fare','Cheapest taxi mix',light=>{
+ const n=r(light?12:26,light?24:48),p=r(9,15),b=p+r(1,4);
+ let opts=seq(Math.ceil(n/7)+1,i=>{let j=Math.max(0,Math.ceil((n-i*7)/5));return [i*b+j*p,i,j]}),[cost,i,j]=opts.slice().sort((a,b)=>a[0]-b[0])[0];
+ return item('A 7-seat taxi costs £'+b+' and a 5-seat taxi costs £'+p+'. What is the least it costs to carry '+n+' people in one trip? Empty seats are allowed.',cost,'Try each possible number of bigger taxis. Round up for the smaller taxis.','Starting with zero large taxis, the totals in pounds are '+opts.map(x=>x[0]).join(', ')+'. The cheapest uses '+i+' large and '+j+' small.','£');
+});
+drill(9,'average','Changing a mean',light=>{
+ const n=r(3,9),a=r(2,9),b=a+(light?1:r(2,4));
+ return item('The mean score after '+n+' games is '+a+'. How many points in the next game would raise the mean to '+b+'?',b*(n+1)-a*n,'How many games will there be after the next one?','Current total = '+n+' × '+a+'. New total = '+(n+1)+' × '+b+'. Subtract '+n*a+' from '+(n+1)*b+'.');
+});
+drill(11,'merge','Sum times difference',light=>{
+ const a=r(6,light?12:22),b=r(1,a-1),c=(a+b)*(a-b);
+ return item('Merge two numbers by multiplying their sum by their positive difference. '+(light?'Merge '+a+' and '+b+'.':'Which positive whole number smaller than '+a+' merges with '+a+' to give '+c+'?'),light?c:b,'For example, merging 3 and 1 gives 4 × 2.','('+a+' + '+b+') × ('+a+' − '+b+') = '+(a+b)+' × '+(a-b)+' = '+c+'. '+(light?'':'You can also subtract '+c+' from '+a+' squared, then take the square root.'));
+});
+drill(11,'coverage','Make every amount',light=>{
+ const n=r(light?6:30,light?29:99),coins=[];let reach=0;
+ while(reach<n){let c=[50,20,10,5,2,1].find(x=>x<=reach+1);coins.push(c);reach+=c}
+ return item('What is the fewest UK coins you need so you can pay any one amount from 1p to '+n+'p exactly? You can reuse the collection for each test.',coins.length,'Start with 1p. If you can make everything through 3p, the next coin cannot exceed 4p.','To cover as far as possible without a gap, take the largest coin at most 1p above the total so far. In pence use '+coins.join(', ')+'. This covers through '+reach+'p.');
+});
+drill(4,'chase','Catching up',light=>{
+ let speed=r(2,9),t=r(3,15)*2,g=r(1,6)+(light?0:.5);
+ return item('A runner is '+g*t+' m ahead and runs at '+speed+' m/s. A cyclist catches up in '+t+' seconds. What is the cyclist’s steady speed?',speed+g,'Find the extra distance the cyclist travels each second.','Close the gap at '+g*t+' ÷ '+t+' = '+g+' m/s. Add the runner’s '+speed+' m/s.','m/s');
+});
+drill(7,'notch','Indented outlines',light=>{
+ let w=r(20,36),h=r(16,26),a=light?0:r(2,4),b=r(3,7);
+ let path='M52 30H308V180H241v-'+b*9+'H145v'+b*9+'H52Z';
+ if(a)path=path.slice(0,-1)+'V122h'+a*10+'V78H52Z';
+ return item('Find the perimeter in metres. All corners are right angles.',2*(w+h+a+b),'Trace the outside rectangle. Each notch adds a trip in and back.','The rectangle gives 2 × ('+w+' + '+h+'). Add twice the depth of each cut, '+2*(a+b)+' m in total.','m',fig('Rectangular plot with square-cornered cuts',line(path,'#d8f6ec')+labelAt(180,21,w+' m')+labelAt(332,110,h+' m')+labelAt(195,190-b*4,b+' m')+(a?labelAt(52+a*5,68,a+' m'):'')));
+});
+drill(7,'sides','Recover rectangle sides',light=>{
+ const a=r(3,12),b=a+r(1,9);
+ return item('A rectangle has area '+a*b+' cm² and '+(light?'shorter side '+a+' cm.':'perimeter '+2*(a+b)+' cm.')+' Find its longer side.',b,'The two side lengths multiply to give the area.','The sides '+a+' and '+b+' multiply to '+a*b+' and add to '+(a+b)+', half the perimeter.','cm',fig('Rectangle with unknown longer side',line('M65 15H295V115H65Z','#ceece9')+labelAt(180,71,a*b+' cm²')+labelAt(180,136,'? cm'),150));
+});
+drill(6,'remainders','Common remainders',light=>{
+ let d=shuffle([3,4,5,6,7,8,9]).slice(0,light?2:3),m=d.reduce((a,b)=>a*b/gcd(a,b)),k=r(1,Math.min(...d)-1);
+ let v=Math.ceil((10-k)/m)*m+k;
+ return item('Find the smallest whole number of at least 10 that leaves remainder '+k+' when divided by each of '+d.join(', ')+'.',v,'Take away the common remainder first.','The first positive common multiple is '+m+'. Use the first multiple that reaches 10 after adding '+k+', giving '+(v-k)+' + '+k+'.');
+});
+drill(7,'equal','Two equal angles',light=>{
+ const a=r(15,55)*2,z=(180-a)/2;
+ return item('Find angle z in this triangle.',z,'Add both equal angles before dividing by two.','The two equal angles share 180° − '+a+'° = '+2*z+'°. Divide by 2.','°',fig('Isosceles triangle with two angles marked z',line('M40 164L180 10L320 164Z','#daf3f1')+labelAt(180,53,a+'°')+labelAt(79,153,'z')+labelAt(281,153,'z'),180));
+});
+drill(2,'places','Counting thousandths',light=>{
+ let n=light?r(12,99)*100:r(101,999)*10;
+ return item('How many thousandths make '+n/1000+'?',n,'A thousandth is 0.001.','One whole holds 1,000 thousandths. Multiply '+n/1000+' by 1,000.');
+});
+drill(5,'blocks','Number towers',light=>{
+ const k=r(2,5),t=r(7,19),a=r(2,t*k-2),b=t*k-a;
+ return item('Add the two base numbers and divide by the same whole number in each tower to get its top. Find x.',light?t:a,'Divide a known base total by its top to find the rule.','The first base adds to '+6*k+', so divide by '+k+'. '+(light?'('+a+' + '+b+') ÷ '+k:'Multiply '+t+' by '+k+' and subtract '+b)+'.','',fig('Three number towers',[[5,k*6-5,6],[3,k*8-3,8],[light?a:'x',b,light?'x':t]].map(([u,v,w],i)=>'<g transform="translate('+(60+i*120)+' 58)">'+line('M-44 0H44V42H-44ZM0 0V42M-22 0V-42H22V0','#dbf7ef')+labelAt(-22,27,u)+labelAt(22,27,v)+labelAt(0,-14,w)+'</g>').join(''),115));
+});
+drill(5,'sub','Linked equations',light=>{
+ const d=r(3,40)*(light?1:3),c=r(3,55),k=light?1:r(2,4),b=c+d;
+ return item('b + '+(k===1?'':k)+'c = '+(b+k*c)+' and c = b − '+d+'. Find b.',b,'Replace c with a copy of b minus '+d+'.','Add '+d*k+' to both sides after substitution. Then '+(k+1)+' copies of b equal '+b*(k+1)+'. Divide by '+(k+1)+'.');
+});
+drill(10,'bath','Filling and leaking',light=>{
+ const out=r(2,6),net=r(3,8)*2,start=r(8,22),time=r(3,9)+(light?0:.5),cap=start+time*net;
+ return item('A bath fills at '+(net+out)+' litres per minute and loses '+out+' litres per minute. How many minutes until full?',time,'Subtract the water lost each minute. How many litres are still needed?', 'Space left = '+cap+' − '+start+' = '+(cap-start)+' litres. Gain = '+net+' litres per minute. Divide the space by the gain.','minutes',fig('Bath with water level',line('M25 20V135H200V20')+line('M27 133h171v-'+110*start/cap+'h-171Z','#8dd5ff','#8dd5ff')+labelAt(269,26,cap+' L full')+labelAt(269,135-110*start/cap,start+' L now'),150));
+});
+drill(7,'clock','Smaller clock angle',()=>{
+ const q=byId.get('reflex').make();q.q=q.q.replace('larger','smaller');q.ans=360-q.ans;return q;
+});
+drill(2,'scaleFact','Scaling known facts',light=>{
+ let a=r(21,96),b=r(22,93),p=a*b;
+ let [exp,v,s]=choose(light?[[a+' × '+b/10,p/10,'Divide the given product by 10.'],[a*100+' × '+b*100,p*10000,'Multiply the product by 100 twice.']]:[[p/10+' ÷ '+b*10,a/100,'Start with product ÷ second factor. The dividend shrank tenfold and the divisor grew tenfold, so divide the first factor by 100.'],[p*10+' ÷ '+a/10,b*100,'Scale both parts of the division by 10. Now divide 100 times the product by the first factor.']]);
+ return item('Given '+a+' × '+b+' = '+p+', calculate '+exp+'.',v,'Track each factor of ten separately.',s);
+});
+drill(11,'symbols','Symbol codes',light=>{
+ const p=choose([5,7,9,11]),a=r(1,4),b=r(0,4),total=p*a+b*2;
+ const diamond=(x,c,d,v)=>'<g transform="translate('+x+' 57)">'+line('M-55 0L0 -48L55 0L0 48ZM-55 0H55','#e1f5f1')+labelAt(0,-7,'×'.repeat(c))+labelAt(0,19,'•'.repeat(d))+labelAt(0,69,v)+'</g>';
+ return item('Each symbol has a fixed value. '+(light?'What is the last diamond worth?':'Make '+total+' with at most four of each symbol. How many crosses must you use?'),light?total:a,'Find the value of one cross from the pair.','A cross is '+p+' and a dot is 2. '+a+' × '+p+' + '+b+' × 2 = '+total+'.','',fig('Diamond code',diamond(60,0,1,2)+diamond(180,2,0,2*p)+diamond(300,light?a:0,light?b:0,light?'?':total),140));
+});
+drill(5,'tilesX','Equivalent tile expressions',light=>{
+ let w=r(3,8),h=r(2,5),n=w*h-1,k=r(1,Math.floor(n/3)),m=n-3*k;
+ const tile=(x,y)=>line('M'+x+' '+y+'h22v22h-22Z','#d5f4eb');
+ const image=seq(n,i=>tile(15+i%w*22,12+Math.floor(i/w)*22)).join('')+tile(225,32)+tile(278,32)+tile(300,32)+tile(278,54)+labelAt(236,99,'x')+labelAt(300,99,'y')+labelAt(15+w*11,h*22+33,'S');
+ return item('Compare areas. '+(light?'S = '+k+'y + ?x.':'S = '+m+'x + ?y.')+' Find the missing coefficient.',light?m:k,'Count the squares in S. One y covers three x squares.','S has '+n+' units. '+k+' lots of y use '+3*k+' units, leaving '+m+' singles.','',fig('S, a single tile x and an L-shaped piece y',image,160));
+});
+function wordChoice(q,answer,options){q.correct=answer;q.choices=shuffle(options);return q}
+drill(2,'compare','Compare fractions and percentages',light=>{
+ let a=r(2,97),b=a+choose([-1,0,1]),den=light?100:1000;
+ return wordChoice(item('Choose the sign for '+(light?a+'%':a/10+'%')+'  □  '+(light?b/den:b+'/'+den)+'.',1,'Convert both to decimals.','Compare '+a/den+' and '+b/den+' after dividing the percentage by 100.'),a===b?'=':a>b?'>':'<',['<','=','>']);
+});
+drill(7,'quads','Quadrilateral names',light=>{
+ const l=r(4,26),i=r(0,3),names=['Rhombus','Trapezium','Rectangle','Square'],desc=['four equal sides and no right angles','exactly one pair of parallel sides','four right angles and unequal adjacent sides','four equal sides and four right angles'][i];
+ const path=['M80 80L180 20L280 80L180 140Z','M55 140L110 20H230L305 140Z','M70 30H290V135H70Z','M120 20H240V140H120Z'][i];
+ return wordChoice(item('A quadrilateral has '+desc+'. Its bottom '+(i===0?'right ':'')+'edge measures '+l+' cm. Choose its most precise UK name.',1,'Check parallel sides, equal sides and right angles.','The defining clues are '+desc+'. The side length does not change its name.','',fig('Quadrilateral',line(path,'#d5f4eb')+labelAt(180,164,l+' cm'),178)),names[i],names);
+});
+const starters={
+ prime:'Try splitting off 2, 3 or 5 first.',parity:'Draw pairs like (1, 2), (3, 4). What is each difference?',digits:'Make three columns for hundreds, tens and ones.',reverse:'Draw two equal bars and add a short extra piece to one.',machines:'Draw one bar for the start. Split it into the number of parts in the division.',balance:'Start with 100 squares. Cross out the percentage spent.',race:'Draw one bar for Sam and several equal bars for Lea.',ways:'List combinations with no large coins first.',limit:'Try using only the bigger coin first.',rect:'Start a table of rows and columns.',squares:'Count the four tiny squares in the middle first.',planA:'Draw a horizontal line at each step.',planP:'Find the full width from the top and the step.',clock:'Start at 12. Each hour mark is 30°.',equal:'A triangle’s angles add to 180°.',whole:'Write three divisions, one for each edge.',notch:'Ignore the cuts at first. Find the outer width and height.',bath:'Write down how much water goes in and how much leaves in one minute.',chase:'The lead is the extra distance to cover.',average:'Multiply the old average by the number of games already played.',fare:'Try all small taxis, then replace one at a time.',coverage:'Start with 1p, then add 2p. Which amounts can you make?',input:'Compare the output with A × B.',merge:'Write a plus bracket and a minus bracket.',sides:'Area is length times width.',remainders:'Write the times tables side by side.',places:'A whole is 10 tenths. Each tenth is 100 thousandths.',blocks:'Add the first two bottom numbers.',sub:'Think of b as a bar and c as a shorter bar.',scaleFact:'Compare the new factors with the original ones.',symbols:'Look for a diamond with just one symbol.',tilesX:'Count a full rectangle, then subtract the missing tile.',compare:'Percent means out of 100.',quads:'A square must have four equal sides and four right angles.'
+};
+function revisionItem(spec,light,used,seen){
+ let best;
+ for(let i=0;i<100;i++){
+   const q=build(spec.id.startsWith("focus-")?{...spec,make:()=>spec.make(light)}:spec),key=questionKey(q);
+   if(used.has(key))continue;
+   best=q;if(!seen.has(key))break;
+ }
+ if(!best)return null;
+ const key=questionKey(best);used.add(key);seen.add(key);
+ if(spec.id.startsWith('focus-')){
+   best.tier=light?'Lighter':'Harder';
+   if(light)best.guide=starters[spec.id.slice(6)];
+ }else best.origin='Daily Quest';
+ return best;
+}
+function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[]){
+ const specs=group==='mixed'?drills:drills.filter(b=>b.id===group);
+ if(!specs.length||![5,10,15,20].includes(n))throw Error('Invalid practice selection');
+ const used=new Set(),pool=shuffle(specs).sort((a,b)=>(weights[b.id]||0)-(weights[a.id]||0));
+ let turn=0;
+ const qs=seq(n,i=>{
+   if(group==='mixed'&&i%5===4&&daily.length){
+     const spec=daily[Math.floor(i/5)%daily.length];
+     const q=revisionItem(spec,false,used,seen);if(q)return q;
+   }
+   const light=tier==='lighter'||tier==='mixed'&&turn%2===0;
+   const q=revisionItem(pool[turn++%pool.length],light,used,seen);
+   if(!q)throw Error('Please try this set again');
+   return q;
+ });
+ for(let q of shuffle(qs.filter(q=>!q.choices&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices).length)))withChoices(q);
+ for(let q of qs)delete q.distractors;
+ return qs;
+}

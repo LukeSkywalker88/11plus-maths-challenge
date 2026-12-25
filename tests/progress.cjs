@@ -1,0 +1,73 @@
+// Run with node tests/progress.cjs from the project root.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const store=new Map();
+const boot=()=>{
+ const elements={};
+ function elem(id){return elements[id]??={id,value:id==='topic'?'0':id==='type'?'multiply':undefined,insertAdjacentHTML(){},querySelectorAll(){return []},querySelector(){return null},focus(){},scrollIntoView(){},getBoundingClientRect(){return {top:1}}}}
+ const env=vm.createContext({
+   localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+   document:{getElementById:elem,querySelectorAll(){return []},querySelector(){return {outerHTML:''}},addEventListener(){}},
+   window:{addEventListener(){}},setInterval(){},navigator:{},console,assert
+ });
+ const run=src=>vm.runInContext(src,env);
+ run(fs.readFileSync('questions.js','utf8'));run(fs.readFileSync('app.js','utf8'));return run;
+};
+const date=new Date().toLocaleDateString('en-CA');
+const old={qs:[{id:'multiply',t:0,level:0,adv:false,q:'Calculate 24 × 15',ans:360,h:'Split',s:'24 × 15',unit:''}],results:[],attempt:1,seconds:23,questionSeconds:23,i:0,working:'24 × 10 = 240',finished:false};
+store.set('maths-v1',JSON.stringify({days:{[date]:old},history:[],mistakes:[]}));
+let run=boot();
+run(`assert.equal(session.working,'24 × 10 = 240');assert.equal(session.attempt,1);assert.equal(session.seconds,23);$('answer').value='360';submit(false);assert.equal(session.results[0].score,1);$('next').onclick();assert.equal(data.history.length,1);assert.equal(data.history[0].first,0);assert.equal(data.history[0].second,1);stats();assert(view.innerHTML.includes('1/1'));openQuest('daily');assert.equal(data.history.length,1);openQuest('review');assert.equal(session.qs[0].id,'multiply');assert.notEqual(session.qs[0].q,'Calculate 24 × 15');`);
+run(`openQuest('practice');$('answer').value='1/0';submit(false);assert.equal(session.attempt,0);$('answer').value='-9999';submit(false);assert.equal(session.attempt,1);`);
+run=boot();
+run(`openQuest('practice');assert.equal(session.attempt,1);assert.equal(session.answers[0],'-9999');$('answer').value='-9999';submit(false);assert.equal(session.results[0].score,0);$('next').onclick();for(let i=1;i<30;i++){
+ let q=session.qs[i];$('answer').value=answerText(q.ans,q);
+ if(i===1)submit(true);else submit(false);
+ assert.equal(session.results[i].score,i===1?0:2);
+ $('next').onclick();
+}
+assert.equal(data.history.at(-1).score,56);assert.equal(data.history.at(-1).first,28);assert.equal(session.finished,true);assert.equal(data.history.length,2);
+historyMode='all';stats();assert(view.innerHTML.includes('28/31'));band='exam';stats();assert(view.innerHTML.includes('12 questions'));settings();
+const z={id:'local-1',prompt:'{a} rows of {b} plus {c}',name:'My question',rule:'a × b + c',adv:true,t:10,hint:'Multiply before adding'};registerCustom(z);data.custom=[z];save();
+let q=build(byId.get(z.id));let ns=q.q.match(/\\d+/g).map(Number);assert.equal(q.ans,ns[0]*ns[1]+ns[2]);`);
+run=boot();run(`assert(byId.has('local-1'));assert.equal(data.history.length,2)`);
+console.log('Legacy state, retry, reload, review, full scoring, history, filters and custom questions passed');
+run(`
+ const dailyBefore=JSON.stringify(data.days);
+ data.drillSize=5;launchDrill('focus-prime');
+ $('answer').value='96';submit(false);assert.equal(session.attempt,1);
+`);
+run=boot();
+run(`
+ launchDrill('focus-prime');assert.equal(session.attempt,1);
+ for(let j=0;j<5;j++){
+   let q=session.qs[j];$('answer').value=answerText(q.ans,q);submit(false);$('next').onclick()
+ }
+ assert.equal(data.history.at(-1).score,9);
+ showDrillStats('focus-prime');assert(view.innerHTML.includes('4/5'));
+ assert.equal(recent().length,1);assert.equal(data.days[day()].results[0].score,1);
+`);
+console.log('Targeted resume and separate marks passed');
+run(`
+ data.drillSize=10;drillMenu();assert(view.innerHTML.includes('Start weak spots'));
+ launchDrill('mixed');
+ assert.equal(session.qs.filter(x=>x.origin==='Daily Quest'&&x.id==='multiply').length,2);
+ for(const tier of ['Lighter','Harder'])assert.equal(session.qs.filter(x=>x.tier===tier).length,4);
+ const q0=session.qs[0];session.questionSeconds=65;
+ $('answer').value=answerText(q0.ans,q0);submit(false);
+ assert.equal(session.results[0].score,2);assert(paceNote(rows(session)).includes('over 60'));
+ assert.equal(session.qs[3].id,q0.id);
+ assert.equal(new Set(session.qs.map(questionKey)).size,10);
+ $('next').onclick();submit(true);$('next').onclick();
+ assert.equal(session.qs[5].id,session.qs[1].id);
+ openQuest('daily');assert.equal(session.results[0].score,1);
+`);
+run=boot();
+run(`
+ launchDrill('mixed');assert.equal(session.i,2);
+ for(let i=2;i<10;i++){let q=session.qs[i];$('answer').value=answerText(q.ans,q);submit(false);$('next').onclick()}
+ assert.equal(data.history.at(-1).score,18);
+ assert.equal(dailyErrors().length,0);
+ showDrillStats('mixed');band='Harder';stats();assert(view.innerHTML.includes('4 questions'));
+ data.tier='harder';launchDrill('mixed');assert(session.qs.every(q=>q.tier==='Harder'&&!q.guide));
+`);
+console.log('Revision mix, speed, spaced retries, filters, daily recovery and reload passed');
