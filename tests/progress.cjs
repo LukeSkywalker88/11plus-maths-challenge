@@ -12,7 +12,9 @@ const boot=()=>{
  const run=src=>vm.runInContext(src,env);
  run(fs.readFileSync('questions.js','utf8'));run(fs.readFileSync('app.js','utf8'));
  run(`function enterCorrect(q){
-   if(q.values){
+   if(q.fields){
+     q.correct.split(' · ').forEach((entry,i)=>$('unknown'+i).value=entry.split(' = ')[1]);
+   }else if(q.values){
      for(const name of ['largest','smallest'])$('form').oninput({target:{name,value:q[name]}});
    }else $('answer').value=answerText(q.ans,q);
  }`);
@@ -174,3 +176,30 @@ run(`
  launchDrill('p5');assert(session.qs.some((q,i)=>q.q!==latest.solutions[i].q));
 `);
 console.log('Paired answers, partial draft, retry, reveal, history and new set passed');
+run(`
+ drillMenu();assert(view.innerHTML.includes('Solve equations'));
+ for(const id of equationIds)assert.equal(view.innerHTML.split('data-group="'+id+'"').length,2);
+ data.drillSize=5;data.tier='mixed';launchDrill('focus-eqTwo');
+ assert.equal(session.qs.length,5);
+ enterCorrect(session.qs[0]);submit(false);assert.equal(session.results[0].score,2);
+ $('next').onclick();assert(view.innerHTML.includes('b + 2c = 240'));
+ $('unknown0').value='150';$('unknown1').value='';
+ $('form').oninput({target:{name:'unknown0',value:'150'}});
+ submit(false);assert.equal(session.attempt,0);
+`);
+run=boot();
+run(`
+ launchDrill('focus-eqTwo');assert.equal(session.i,1);assert.equal(session.unknowns[0],'150');
+ assert(view.innerHTML.includes('value="150"'));
+ $('unknown0').value='150';$('unknown1').value='5';submit(false);assert.equal(session.attempt,1);
+ assert(!session.unknowns);enterCorrect(session.qs[1]);submit(false);assert.equal(session.results[1].score,1);
+ assert(view.innerHTML.includes('b = 150 · c = 45'));$('next').onclick();
+ $('solution').onclick();assert.equal(session.results[2].score,0);$('next').onclick();
+ for(let i=3;i<5;i++){enterCorrect(session.qs[i]);submit(false);$('next').onclick()}
+ const eqHistory=data.history.at(-1);assert.equal(eqHistory.score,7);
+ assert(sessionHistory(eqHistory).includes('b = 150 · c = 45'));
+ showDrillStats('focus-eqTwo');assert(view.innerHTML.includes('Level 2 · Two unknowns'));
+ launchDrill('focus-eqStory');assert.equal(session.qs[1].correct,'burger (p) = 90 · salad (p) = 60');
+ launchDrill('focus-eqOne');assert.equal(session.qs[1].ans,18);
+`);
+console.log('Equation level controls, two inputs, partial draft, marks, solutions and history passed');

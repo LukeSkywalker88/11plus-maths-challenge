@@ -667,7 +667,7 @@ function revisionItem(spec,light,used,seen,rotation={}){
  const key=questionKey(best);used.add(key);seen.add(key);
  if(spec.id.startsWith('focus-')){
    best.tier=light?'Lighter':'Harder';
-   if(light)best.guide||=starters[spec.id.slice(6)];
+   if(light)best.guide||=best.starter||starters[spec.id.slice(6)];
  }else best.origin='Daily Quest';
  return best;
 }
@@ -681,6 +681,8 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
    const graph=pool.findIndex(s=>speedSkills.graph.includes(s.id));
    if(graph>=4)pool.splice(2,0,pool.splice(graph,1)[0]);
  }
+ // Rotate five structures per level, independently of the Lighter / Harder switch.
+ const eqGroup=equationIds.includes(group),eqRound=rotation?.[group+'Round']||0;
  let turn=0;
  const qs=seq(n,i=>{
    if(group==='mixed'&&i%5===4&&daily.length){
@@ -693,13 +695,23 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
      const original=spec;
      spec={...original,make:()=>original.make(light,true)};
    }
+   if(eqGroup){
+     const original=spec,form=(eqRound+i)%5;
+     let sample=eqRound===0&&i===1&&!light;
+     spec={...original,make:()=>{
+       const next=original.make(light,form,sample);
+       sample=false;
+       return next;
+     }};
+   }
    const q=revisionItem(spec,light,used,seen,rotation);
    if(!q)throw Error('Please try this set again');
    return q;
  });
+ if(eqGroup&&rotation)rotation[group+'Round']=eqRound+1;
  if(group==='paper'&&rotation)rotation.paperSeen=true;
  if(group==='p5'&&rotation)rotation.p5Seen=true;
- for(let q of shuffle(qs.filter(q=>!q.choices&&!q.values&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices||q.values).length)))withChoices(q);
+ for(let q of shuffle(qs.filter(q=>!q.choices&&!q.values&&!q.eqLevel&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices||q.values).length)))withChoices(q);
  for(let q of qs)delete q.distractors;
  return qs;
 }
@@ -1267,3 +1279,177 @@ p5Skill(8,'lengths13','Compare mixed lengths','Change every length to millimetre
  return extremes([[fraction+' m',mm],[m/1000+' m',m],[other+' mm',other],[mm/10+' cm',mm],[mm+' mm',mm]],
   '1 m = 1,000 mm and 1 cm = 10 mm. To convert a fraction of a metre, divide 1,000 by the bottom number, then multiply by the top.',sample,' mm');
 });
+
+// The three levels share the Revision scheduler, but keep separate marks and drafts.
+const equationIds=['focus-eqOne','focus-eqTwo','focus-eqStory'];
+const equationPair=(a,b,x,y)=>a+' = '+x+' · '+b+' = '+y;
+function equationQuestion(level,form,prompt,answer,hint,steps,guide,labels,unit=''){
+ const pair=Array.isArray(answer);
+ const q=item(prompt,pair?1:answer,hint,steps.join('\n'),unit);
+ if(pair){
+   q.fields=labels;
+   q.correct=equationPair(...labels,...answer);
+ }
+ const firstSteps=[
+   ['Find the operation next to x.','Treat the bracket as one number.','Which number is being taken away?','A number next to a letter means multiplication.','Leave the division until the addition is undone.'],
+   ['Look at the two signs in front of y.','Which letter is worth more?','Line up the copies of x.','How many copies of y make one x?','Compare the y terms first.'],
+   ['Draw two bars and mark the extra part.','Use one letter for each price.','Start with the kind that has fewer legs or wheels.','Draw two ages on a number line.','Separate full containers from loose items.']
+ ];
+ return {...q,eqLevel:level,eqForm:form,starter:firstSteps[level-1][form]||guide};
+}
+function singleEquation(light,form=r(0,4),sample=false){
+ const a=sample?2:r(2,light?5:9),b=sample?6:r(2,light?12:35),c=sample?16:r(3,20);
+ const u=sample?6:r(3,light?15:32);
+ function ask(line,x,hint,steps,check){
+   return equationQuestion(1,form,'Find x.\n'+line,x,hint,[...steps,'Check by putting '+x+' back in. '+check],hint);
+ }
+ switch(form){
+ case 0:
+   return light?ask(`x + ${b} = ${u+b}`,u,'Subtract the same number from both sides.',
+     [`x = ${u+b} − ${b} = ${u}.`],`${u} + ${b} = ${u+b}.`):
+     ask(`${a}x + ${b} = ${a*u+b}`,u,'Remove the added amount before dividing.',
+     [`Subtract ${b} from both sides. ${a}x = ${a*u}.`,`Divide by ${a}. x = ${a*u} ÷ ${a} = ${u}.`],`${a} × ${u} + ${b} = ${a*u+b}.`);
+ case 1:{
+   const extra=light?0:c,x=a*u+b;
+   return ask(`(x − ${b}) ÷ ${a}${extra?' + '+extra:''} = ${u+extra}`,x,
+    extra?'Undo the addition first.':'Undo division by multiplying both sides.',
+    [...(extra?[`Subtract ${extra}. (x − ${b}) ÷ ${a} = ${u}.`]:[]),
+     `Multiply by ${a}. x − ${b} = ${a*u}.`,`Add ${b}. x = ${a*u} + ${b} = ${x}.`],
+    `(${x} − ${b}) ÷ ${a}${extra?' + '+extra:''} = ${u+extra}.`);
+ }
+ case 2:{
+   const k=light?1:a;
+   return ask(`${k*u+b} − ${k===1?'':k}x = ${b}`,u,'Find the amount taken away from the starting number.',
+    [`The amount taken away is ${k*u+b} − ${b} = ${k*u}.`,...(light?[]:[`That is ${k} copies of x. x = ${k*u} ÷ ${k} = ${u}.`])],
+    `${k*u+b} − ${k===1?'':k+' × '}${u} = ${b}.`);
+ }
+ case 3:
+   return light?ask(`${a}x = ${a*u}`,u,`${a}x means ${a} equal copies of x.`,[`Divide both sides by ${a}. x = ${a*u} ÷ ${a} = ${u}.`],`${a} × ${u} = ${a*u}.`):
+    ask(`${a}(x + ${b}) = ${a*(u+b)}`,u,'Find the value of one whole bracket first.',
+     [`Divide by ${a}. x + ${b} = ${u+b}.`,`Subtract ${b}. x = ${u+b} − ${b} = ${u}.`],`${a} × (${u} + ${b}) = ${a*(u+b)}.`);
+ default:
+   return light?ask(`x ÷ ${a} + ${b} = ${u+b}`,a*u,'Undo the addition before the division.',
+     [`Subtract ${b}. x ÷ ${a} = ${u}.`,`Multiply by ${a}. x = ${u} × ${a} = ${a*u}.`],`${a*u} ÷ ${a} + ${b} = ${u+b}.`):
+    ask(`${a+1}x + ${b} = x + ${a*u+b}`,u,'Remove one copy of x from both sides.',
+     [`${a}x + ${b} = ${a*u+b}.`,`Subtract ${b}. ${a}x = ${a*u}.`,`Divide by ${a}. x = ${u}.`],`Both sides equal ${(a+1)*u+b}.`);
+ }
+}
+function twoEquations(light,form=r(0,4),sample=false){
+ const y=sample?45:r(2,light?15:30),d=sample?105:r(1,light?15:45),x=y+d;
+ const k=light?2:r(2,5);
+ function ask(first,second,ans,hint,steps,check,labels=['x','y']){
+   return equationQuestion(2,form,'Find both values.\n'+first+'\n'+second,ans,hint,
+    [...steps,'Check both equations. '+check],hint,labels);
+ }
+ switch(form){
+ case 0:{
+   const sum=x+y;
+   return ask(`x + y = ${sum}`,`x − y = ${d}`,[x,y],'Add the equations. The + y and − y cancel.',
+     [`2x = ${sum} + ${d} = ${2*x}. Divide by 2 to get x = ${x}.`,`Now y = ${sum} − ${x} = ${y}.`],
+     `${x} + ${y} = ${sum} and ${x} − ${y} = ${d}.`);
+ }
+ case 1:{
+   const m=sample?2:light?1:k,sum=x+m*y;
+   return ask(`b + ${m===1?'':m}c = ${sum}`,`c = b − ${d}`,[x,y],'The second line means b is bigger than c. Write b as c plus the gap.',
+    [`Replace b with c + ${d}. Now ${m+1}c + ${d} = ${sum}.`,`Remove the extra ${d}. ${m+1}c = ${sum-d}, so c = ${sum-d} ÷ ${m+1} = ${y}.`,`b = ${y} + ${d} = ${x}.`],
+    `${x} + ${m} × ${y} = ${sum} and ${y} = ${x} − ${d}.`,['b','c']);
+ }
+ case 2:{
+   const a=light?1:r(2,4),b=light?1:r(2,4),add=light?1:r(2,4),left=a===1?'x':a+'x',right=b===1?'y':b+'y';
+   const low=a*x+b*y,high=low+add*y;
+   return ask(`${left} + ${b+add}y = ${high}`,`${left} + ${right} = ${low}`,[x,y],'Subtract the lower equation from the upper one. The x terms match.',
+    [`The ${add===1?'extra y is':add+' extra copies of y are worth'} ${high} − ${low} = ${add*y}. So y = ${y}.`,
+     `Use the second equation. ${left} = ${low} − ${b*y} = ${a*x}. ${a===1?'So':'Divide by '+a+' to get'} x = ${x}.`],
+    `${a*x} + ${(b+add)*y} = ${high} and ${a*x} + ${b*y} = ${low}.`);
+ }
+ case 3:{
+   const extra=light?0:d,first=k*y+extra,sum=first+y;
+   return ask(`x = ${k}y${extra?' + '+extra:''}`,`x + y = ${sum}`,[first,y],'Replace x in the second line with the whole right side of the first line.',
+    [`There are ${k+1} copies of y${extra?' and an extra '+extra:''}.`,
+     `y = ${extra?'('+sum+' − '+extra+')':sum} ÷ ${k+1} = ${y}.`,`x = ${sum} − ${y} = ${first}.`],
+     `${first} = ${k} × ${y}${extra?' + '+extra:''} and ${first} + ${y} = ${sum}.`);
+ }
+ default:{
+   const a=light?1:r(2,4),sum=x+y,total=a*sum+x;
+   return ask(`x + y = ${sum}`,`${a+1}x + ${a===1?'':a}y = ${total}`,[x,y],
+    a===1?'The second line has one extra x.':`Multiply the first equation by ${a} to match the y terms.`,
+    [`${a===1?'One x and one y add up to':a+' copies of the first line give'} ${a*sum}. The second line has one more x.`,
+     `x = ${total} − ${a*sum} = ${x}.`,`y = ${sum} − ${x} = ${y}.`],
+     `${x} + ${y} = ${sum} and ${(a+1)*x} + ${a*y} = ${total}.`);
+ }
+ }
+}
+function equationStory(light,form=r(0,4),sample=false){
+ function ask(text,labels,values,hint,steps){
+   return equationQuestion(3,form,text,values,hint,steps,hint,labels);
+ }
+ switch(form){
+ case 0:{
+   const [name,other,thing]=choose([['Leo','Mia','stickers'],['Asha','Finn','marbles'],['Ivy','Ben','points']]);
+   const y=r(4,light?25:50),gap=r(2,light?15:30),k=light?1:r(2,4),x=k*y+gap,sum=x+y;
+   return ask(`${name} and ${other} have ${sum} ${thing} altogether. ${name} has ${gap} more ${thing} than ${k===1?other:k+' times the number '+other+' has'}. How many does each have?`,
+    [name,other],[x,y],'Take away the extra amount first. How many equal shares are left?',
+    [`Let x be ${name}’s total and y be ${other}’s. Then x + y = ${sum} and x = ${k===1?'':k}y + ${gap}.`,
+     `Remove the extra ${gap}. That leaves ${sum-gap} in ${k+1} equal shares.`,
+     `${other} has ${sum-gap} ÷ ${k+1} = ${y}. ${name} has ${sum} − ${y} = ${x}.`,
+     `Check the clue. ${k} × ${y} + ${gap} = ${x}.`]);
+ }
+ case 1:{
+   const [a,b]=sample?['burger','salad']:choose([['pen','ruler'],['cake','drink'],['apple','pear'],['roll','juice']]);
+   const x=sample?90:r(6,25)*5,y=sample?60:r(4,19)*5;
+   const n=sample?2:r(2,4),k=sample?3:light?1:r(2,4),m=sample?2:light?1:r(2,3);
+   const bundle=n*x+y,first=k*bundle,second=m*bundle+x;
+   const cost=v=>light?v+'p':'£'+(v/100).toFixed(2);
+   const order=(i,j)=>`${i} ${a}s and ${j} ${b}${j===1?'':'s'}`;
+   return ask(`${order(n*k,k)} cost ${cost(first)}. At the same prices, ${order(n*m+1,m)} cost ${cost(second)}. What does each item cost in pence?`,
+    [a+' (p)',b+' (p)'],[x,y],'Work in pence. Make the number of '+b+'s the same in each order.',
+    [`Use x for one ${a} and y for one ${b}. In pence, ${n*k}x + ${k===1?'':k}y = ${first} and ${n*m+1}x + ${m===1?'':m}y = ${second}.`,
+     k===1?`Both bills have one ${b}. Only one extra ${a} separates them.`:
+       `Divide the first bill by ${k}. A bundle of ${n} ${a}s and one ${b} costs ${bundle}p. Now ${m} bundles cost ${m*bundle}p.`,
+     `The extra ${a} costs ${second} − ${m*bundle} = ${x}p. One ${b} costs ${bundle} − ${n} × ${x} = ${y}p.`,
+     `Check the second bill. ${n*m+1} × ${x} + ${m} × ${y} = ${second}p.`]);
+ }
+ case 2:{
+   const [a,b,place,part,low,high]=choose(light?
+    [['bikes','trikes','playground','wheels',2,3],['hens','rabbits','farm','legs',2,4]]:
+    [['bikes','go-karts','park','wheels',2,4],['ladybirds','spiders','garden','legs',6,8]]);
+   const x=r(3,light?12:25),y=r(2,light?10:24),n=x+y,total=low*x+high*y;
+   return ask(`At the ${place} there are ${n} ${a} and ${b} in total, with ${total} ${part} altogether. Count ${low} ${part} each for ${a} and ${high} each for ${b}. How many are there of each kind?`,
+    [a,b],[x,y],`Imagine all ${n} have just ${low} ${part} each. How many ${part} are missing?`,
+    [`Let x count ${a} and y count ${b}. Then x + y = ${n} and ${low}x + ${high}y = ${total}.`,
+     `Start with ${n} × ${low} = ${low*n} ${part}. The extra ${total} − ${low*n} = ${(high-low)*y} come from the ${b}.`,
+     `Each swap adds ${high-low}. So there are ${(high-low)*y} ÷ ${high-low} = ${y} ${b} and ${n} − ${y} = ${x} ${a}.`,
+     `Check the ${part}. ${low*x} + ${high*y} = ${total}.`]);
+ }
+ case 3:{
+   const years=r(2,7),y=r(4,14),gap=r(2,9),x=y+gap,offset=light?0:years;
+   const [a,b]=choose([['Grace','Max'],['Oliver','Ada'],['Jess','Harry']]);
+   const total=x+y+2*offset;
+   return ask(`${a} is ${gap} years older than ${b}. ${offset?'In '+years+' years, their ages will add up':'Their ages now add up'} to ${total} years. How old are they now?`,
+    [a+' (years)',b+' (years)'],[x,y],offset?'Both people age by the same number of years. The age gap stays the same.':'Remove the age gap and share the rest equally.',
+    [...(offset?[`Subtract ${years} years for each person. Their ages now add to ${total} − ${2*years} = ${x+y}.`]:[]),
+     `Let x and y be their ages now. x + y = ${x+y} and x − y = ${gap}.`,
+     `${b} is (${x+y} − ${gap}) ÷ 2 = ${y}. ${a} is ${y} + ${gap} = ${x}.`,
+     `Check the total${offset?' in '+years+' years':''}. ${x+offset} + ${y+offset} = ${total}.`]);
+ }
+ default:{
+   const [name,pack]=choose([['beads','bag'],['cards','pack'],['pencils','box']]);
+   const plural=pack==='box'?'boxes':pack+'s';
+   const x=r(4,light?15:30),loose=r(2,light?8:21),a=r(2,5),b=light?1:r(2,4),sum=a*x+loose;
+   if(light)return equationQuestion(3,form,`There are ${a} full ${plural} of ${name} and ${loose} loose ${name}. There are ${sum} ${name} in total. Each full ${pack} holds the same number. How many are in one full ${pack}?`,
+     x,'Subtract the loose items before sharing.',[`Let x be the number in one ${pack}. ${a}x + ${loose} = ${sum}.`,
+      `The full ${plural} hold ${sum} − ${loose} = ${a*x}. Divide by ${a} to get ${x}.`,`Check. ${a} × ${x} + ${loose} = ${sum}.`],
+     'Which items are loose?',null,name);
+   const large=b*x+loose,total=a*x+large;
+   return ask(`A large ${pack} holds ${loose} more ${name} than ${b} small ${plural} together. One large ${pack} and ${a} small ${plural} hold ${total} ${name}. How many ${name} fit in each size of ${pack}?`,
+    ['Small','Large'],[x,large],'Replace the large container with small ones and a few loose items.',
+    [`Let x be the small capacity and y the large one. y = ${b}x + ${loose} and ${a}x + y = ${total}.`,
+     `Remove ${loose} extra ${name}. ${a+b} small ${plural} hold ${total-loose}.`,
+     `Small = ${total-loose} ÷ ${a+b} = ${x}. Large = ${b} × ${x} + ${loose} = ${large}.`,
+     `Check. ${a} × ${x} + ${large} = ${total}.`]);
+ }
+ }
+}
+drill(5,'eqOne','Level 1 · One unknown',singleEquation);
+drill(5,'eqTwo','Level 2 · Two unknowns',twoEquations);
+drill(10,'eqStory','Level 3 · Word problems',equationStory);
