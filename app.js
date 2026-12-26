@@ -223,7 +223,7 @@ function equationInputs(q,s,x){
  ).join('')+'</div>';
 }
 function equationPrompt(q){
- if(!q.eqLevel||q.eqLevel===3)return esc(q.q);
+ if(q.id!=='focus-facts23'&&(!q.eqLevel||q.eqLevel===3))return esc(q.q);
  const [ask,...lines]=q.q.split('\n');
  return esc(ask)+'<span class="eqBoard">'+lines.map(line=>'<span>'+esc(line)+'</span>').join('')+'</span>';
 }
@@ -304,7 +304,7 @@ function rateBar(a){
 function breakdown(rs,prev=[]){
  const bands=['Lighter','Harder','Year 5–6','11+'].map(a=>[a,report(rs.filter(x=>(x.tier||bandName(x.adv))===a))]);
  const subjects=topics.map((t,i)=>[t,report(rs.filter(x=>x.t===i))]).filter(x=>x[1].n).sort((a,b)=>a[1].pct-b[1].pct);
- const skills=[...new Set([...Object.values(speedSkills).flat(),...equationIds,'focus-eyes22',...p5Ids,...paperIds.map(x=>'focus-'+x)])].map(id=>[byId.get(id).name,report(rs.filter(x=>x.id===id))]);
+ const skills=[...new Set([...Object.values(speedSkills).flat(),...equationIds,'focus-eyes22','focus-facts23',...p5Ids,...paperIds.map(x=>'focus-'+x)])].map(id=>[byId.get(id).name,report(rs.filter(x=>x.id===id))]);
  const list=[...bands,...subjects,...skills].filter(x=>x[1].n);
  return '<div class="stack"><h2>Where to focus</h2>'+legend()+grid(['Level / topic','First try',...(prev.length?['Change¹']:[]),'Attempts','Retry ✓','Missed','Avg. time'],...list.map(([name,a])=>{
  const before=report(prev.filter(x=>name===(x.tier||bandName(x.adv))||name===topics[x.t]||name===skill(x)));
@@ -476,15 +476,15 @@ function drillMenu(){
  checkpoint();session=null;mode='drill';
  data.drillSessions??={};
  banner('drill','Revision',[['book',drills.length+' skills'],['star','Two levels'],['timer','5–20 questions']]);
- const groups=[['mixed','Start weak spots →'],['speed','Speed & graphs →'],['p5','Paper 10–13 →'],['paper','Paper 36–40 →'],...equationIds.map(id=>[id,byId.get(id).name]),['focus-eyes22','Q22 · Monsters and aliens'],...drills.filter(b=>!equationIds.includes(b.id)&&b.id!=='focus-eyes22').sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
+ const groups=[['mixed','Start weak spots →'],['speed','Speed & graphs →'],['p5','Paper 10–13 →'],['paper','Paper 36–40 →'],...equationIds.map(id=>[id,byId.get(id).name]),['focus-eyes22','Q22 · Monsters and aliens'],['focus-facts23',byId.get('focus-facts23').name],...drills.filter(b=>!equationIds.includes(b.id)&&b.id!=='focus-eyes22'&&b.id!=='focus-facts23').sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
  const levelNotes=['Solve one equation for x','Solve both equations and check both values','Turn a story into maths'];
  const cards=groups.map(([id,name])=>{
    const s=data.drillSessions[id],unfinished=s&&!s.finished;
    const history=data.history.filter(h=>h.group===id);
    const last=history.at(-1),a=report(rows(last));
-   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':equationIds.includes(id)?levelNotes[equationIds.indexOf(id)]:id==='focus-eyes22'?'Find two whole numbers using a total and a clue':id==='mixed'?'Mixed paper practice + Daily Quest corrections':id==='p5'?'7 questions · Work backwards · Halfway · Travel · Compare values':id==='paper'?'Digit cards · Counting · Journey times · Prices · Teamwork':id==='speed'?'2 graphs, 1 formula and 2 word problems per 5 questions':topics[byId.get(id).t])+'</span></button>';
+   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':equationIds.includes(id)?levelNotes[equationIds.indexOf(id)]:id==='focus-facts23'?'Decimal multiplication · Inverse division · Missing factors':id==='focus-eyes22'?'Find two whole numbers using a total and a clue':id==='mixed'?'Mixed paper practice + Daily Quest corrections':id==='p5'?'7 questions · Work backwards · Halfway · Travel · Compare values':id==='paper'?'Digit cards · Counting · Journey times · Prices · Teamwork':id==='speed'?'2 graphs, 1 formula and 2 word problems per 5 questions':topics[byId.get(id).t])+'</span></button>';
  });
- view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>In Weak spots, practise four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.shift()+'<section class="equations"><h2>Solve equations</h2><div class="drillGrid">'+cards.splice(3,3).join('')+'</div>'+cards.splice(3,1).join('')+'</section>'+cards.splice(0,3).join('')+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
+ view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>In Weak spots, practise four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.shift()+'<section class="equations"><h2>Solve equations</h2><div class="drillGrid">'+cards.splice(3,3).join('')+'</div>'+cards.splice(3,1).join('')+'</section>'+cards.splice(3,1).join('')+cards.splice(0,3).join('')+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
  $('tier').onchange=e=>{data.tier=e.target.value;save()};
  $('oldReview').onclick=()=>openQuest('review');
  $('length').onchange=e=>{data.drillSize=+e.target.value;save()};

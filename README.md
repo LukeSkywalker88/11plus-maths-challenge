@@ -1,4 +1,4 @@
-# Maths Quest 1.8.1
+# Maths Quest 1.8.2
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -74,3 +74,7 @@ Run node tests/equations.cjs for substitution, uniqueness, word problem and vari
 ## Q22 · Monsters and aliens
 
 In Revision → Solve equations, open Q22 for a dedicated set. The fourth question of each new five-question block in Level 3 also uses this skill. The first encounter in either group uses 68 eyes unless already in recent practice. Later versions vary the setting, counts and direction of the comparison. There is at least one of each kind. The total alone permits multiple positive whole-number pairs and the comparison selects exactly one. Run node tests/equations.cjs to check every combination.
+
+## Q23 · Use a known product
+
+Open Revision → Q23 · Use a known product. Each five-question block starts with four calculations based on a single multiplication fact. Compare scaling both factors, reversing multiplication, scaling both numbers in a division and scaling only the dividend. The fifth question asks for a missing factor using a different example. New sets use new numbers. Worked solutions use the supplied fact. Existing Scaling known facts sessions remain separate. Run node tests/facts23.cjs and node tests/progress.cjs for the calculation and session checks.

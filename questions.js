@@ -683,7 +683,7 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
  }
  // Rotate five structures per level, independently of the Lighter / Harder switch.
  const eqGroup=equationIds.includes(group),eqRound=rotation?.[group+'Round']||0;
- let turn=0;
+ let turn=0,productBlock;
  const qs=seq(n,i=>{
    if(group==='mixed'&&i%5===4&&daily.length){
      const spec=daily[Math.floor(i/5)%daily.length];
@@ -696,7 +696,19 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
      spec={...original,make:()=>original.make(light,true)};
    }
    const isStory=group==='focus-eqStory';
-   if(group==='focus-eyes22'||(isStory&&i%5===3)){
+   if(group==='focus-facts23'){
+     const part=i%5;
+     if(part===0){
+       // Regenerate the whole family if any part was seen, so the fact stays fixed.
+       for(let attempt=0;attempt<60;attempt++){
+         const sample=i===0&&!rotation?.facts23Seen&&attempt===0;
+         const pair=sample?[492,512]:factPair(tier==='lighter'||tier==='mixed'&&i%10===5);
+         productBlock=seq(4,j=>fact23(j%2&&tier==='mixed'?!light:light,j,pair,sample));
+         if(productBlock.every(q=>!seen.has(questionKey(q))&&!used.has(questionKey(q))))break;
+       }
+     }
+     spec={...spec,make:()=>part===4?fact23(light,4):productBlock[part]};
+   }else if(group==='focus-eyes22'||(isStory&&i%5===3)){
      let sample=group==='focus-eyes22'?i===0:i===3;
      spec={...byId.get('focus-eyes22'),make:()=>{
        const next=eyePuzzle(light,sample);
@@ -717,10 +729,11 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
    if(!q)throw Error('Please try this set again');
    return q;
  });
+ if(group==='focus-facts23'&&rotation)rotation.facts23Seen=true;
  if(eqGroup&&rotation)rotation[group+'Round']=eqRound+1;
  if(group==='paper'&&rotation)rotation.paperSeen=true;
  if(group==='p5'&&rotation)rotation.p5Seen=true;
- for(let q of shuffle(qs.filter(q=>!q.choices&&!q.values&&!q.eqLevel&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices||q.values).length)))withChoices(q);
+ for(let q of shuffle(qs.filter(q=>!q.choices&&!q.values&&q.id!=='focus-facts23'&&!q.eqLevel&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices||q.values).length)))withChoices(q);
  for(let q of qs)delete q.distractors;
  return qs;
 }
@@ -1514,3 +1527,52 @@ function eyePuzzle(light,sample=false){
  return equationQuestion(3,5,text,[x,y],hint,steps,`Which group must be bigger? Make two columns for ${left} and ${right}.`,[left,right]);
 }
 drill(11,'eyes22','Q22 · Monsters and aliens',light=>eyePuzzle(light));
+
+// Q23. Build a family from one integer product, using integer scale factors.
+function factPair(light){
+ const pick=()=>r(light?2:10,light?9:98)*10+r(1,9);
+ const a=pick(),b=pick();
+ return [a,a===b?b+10:b];
+}
+function fact23(light,part=r(0,4),pair=factPair(light),sample=false){
+ const [a,b]=pair,p=a*b;
+ const fmt=v=>v.toLocaleString('en-GB',{maximumFractionDigits:4});
+ const fact=`${a} × ${b} = ${fmt(p)}`;
+ function make(expr,ans,guide,hint,...steps){
+   return {...item(`Use ${fact}\n${expr}`,ans,hint,steps.join('\n')),starter:guide,factPart:part};
+ }
+ if(part===0){
+   const i=sample?100:light?10:choose([10,100]),j=sample?100:light?choose([1,10]):100;
+   return make(`${fmt(a/i)} × ${fmt(b/j)}`,p/(i*j),'Compare each number with the one directly above it.',
+    'When a factor gets smaller, the product gets smaller by the same factor.',
+    `${a} ÷ ${i} = ${fmt(a/i)}. `+(j===1?`${b} stays the same.`:`${b} ÷ ${j} = ${fmt(b/j)}.`),
+    `Divide the product by ${j===1?i:i+' × '+j+' = '+fmt(i*j)}. So ${fmt(p)} ÷ ${fmt(i*j)} = ${fmt(p/(i*j))}.`);
+ }
+ const [divisor,other]=sample?(part===3?[a,b]:[b,a]):choose([[a,b],[b,a]]);
+ const inverse=`${fmt(p)} ÷ ${divisor} = ${other}`;
+ if(part===1){
+   return make(`${fmt(p)} ÷ ${divisor}`,other,'Find the product in the first line.',
+    'Division undoes multiplication.',`One factor is ${divisor}. The other is ${other}, so ${inverse}.`,
+    `Check by multiplying. ${other} × ${divisor} = ${fmt(p)}.`);
+ }
+ if(part===2){
+   const k=sample?100:light?10:choose([100,1000]);
+   return make(`${fmt(p/k)} ÷ ${fmt(divisor/k)}`,other,'Compare both numbers with the original division.',
+    'Multiplying both numbers in a division by the same amount keeps the answer unchanged.',
+    `Multiply both by ${fmt(k)}. The first becomes ${fmt(p)} and the second becomes ${divisor}.`,
+    `Use the original multiplication backwards. ${inverse}.`);
+ }
+ if(part===3){
+   const k=sample?100:light?10:choose([100,1000]);
+   return make(`${fmt(p/k)} ÷ ${divisor}`,other/k,'Which number in the division stayed the same?',
+    'Only the number being shared got smaller. The number of groups stayed the same.',
+    `Start with ${inverse}.`,`The amount to share was divided by ${fmt(k)}. Divide each share by ${fmt(k)} too. ${other} ÷ ${fmt(k)} = ${fmt(other/k)}.`);
+ }
+ const k=light?10:choose([10,100]),m=light?1:choose([10,100]);
+ return make(`${fmt(divisor/k)} × ? = ${fmt(p*m)}`,other*k*m,'Find the missing factor in the original fact first.',
+  'A smaller first factor needs a larger partner to make the same product.',
+  `Start with ${inverse}. Divide the first factor by ${k}, so multiply its partner by ${k} to get ${fmt(other*k)}.`,
+  ...(m===1?[]:[`The target product is also ${m} times larger. Multiply by ${m} again to get ${fmt(other*k*m)}.`]),
+  `Check. ${fmt(divisor/k)} × ${fmt(other*k*m)} = ${fmt(p*m)}.`);
+}
+drill(2,'facts23','Q23 · Use a known product',light=>fact23(light));

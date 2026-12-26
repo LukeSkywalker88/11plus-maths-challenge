@@ -210,3 +210,21 @@ run(`
  launchDrill('focus-eyes22');assert.equal(session.qs[0].id,'focus-eyes22');
  enterCorrect(session.qs[0]);submit(false);assert.equal(session.results[0].score,2);
 `);
+run(`
+ drillMenu();assert.equal(view.innerHTML.split('data-group="focus-facts23"').length,2);
+ launchDrill('focus-facts23');assert.equal(session.qs[0].ans,25.1904);
+ assert(view.innerHTML.includes('4.92 × 5.12'));
+ $('answer').value='251.904';submit(false);assert.equal(session.attempt,1);
+`);
+run=boot();
+run(`
+ launchDrill('focus-facts23');assert.equal(session.attempt,1);
+ $('answer').value='25.1904';submit(false);assert.equal(session.results[0].score,1);
+ $('next').onclick();$('solution').onclick();assert.equal(session.results[1].score,0);
+ $('next').onclick();
+ for(let i=2;i<5;i++){enterCorrect(session.qs[i]);submit(false);$('next').onclick()}
+ assert.equal(data.history.at(-1).score,7);
+ assert(sessionHistory(data.history.at(-1)).includes('2,519.04 ÷ 5.12'));
+ launchDrill('focus-facts23');assert(!session.qs[0].q.includes('251,904'));
+`);
+console.log('Q23 navigation, retry, reload, solution, history and new set passed');
