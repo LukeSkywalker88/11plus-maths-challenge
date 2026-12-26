@@ -175,3 +175,10 @@ td,th{padding:9px 6px}
 .journey small{color:#974205;font-weight:700}
 @media(max-width:530px){.journey{margin-inline:-10px}.worked .journey{margin-inline:-16px}}
 .formula svg{max-width:285px}.formula small{max-width:380px;margin:auto}.formula svg text{font-weight:700}
+.extreme legend{font-weight:800;color:var(--green)}
+.extreme+.extreme legend{color:var(--purple)}
+.extreme .options{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.extreme .option span{font-size:1rem;min-height:52px;padding:8px 3px;text-align:center}
+.extreme+.extreme input:checked+span{color:var(--purple);background:#f0ebff;border-color:var(--purple)}
+.extreme input:checked+span{box-shadow:inset 0 0 0 1px currentColor}
+@media(max-width:580px){.extreme .options{grid-template-columns:repeat(3,minmax(0,1fr))}}

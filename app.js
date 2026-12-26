@@ -206,6 +206,17 @@ function sidebar(s,q,x){
  let text=x?['Try this skill again in Revision.','You worked it out. Great persistence!','Nice work! Can you explain your method?'][x.score]:s.attempt?'Take another look at the hint. You’ve got this!':q.adv?'Which information do you need first?':'One step at a time. You’ve got this!';
  return '<aside class="stack"><div class="card side"><div class="row"><h3>Quest progress</h3><b>'+a.n+' / '+n+'</b></div><div class="track"><i style="width:'+a.n/n*100+'%"></i></div><div class="row muted"><span>'+a.score+' / '+2*n+' marks</span><span id="pace"></span></div><div class="dots">'+s.qs.map((_,i)=>'<span class="dot '+(s.results[i]?'s'+s.results[i].score:i===s.i?'now':'')+'" aria-label="Question '+(i+1)+', '+(s.results[i]?score(s.results[i]):i===s.i?'current':'remaining')+'">'+(i+1)+'</span>').join('')+'</div>'+legend()+'</div><div class="fox">'+fox+'<div><b>Professor Fox</b><p>'+text+'</p></div></div></aside>';
 }
+function pairInputs(q,s,x){
+ return ['Largest','Smallest'].map(key=>{
+   const name=key.toLowerCase();
+   const buttons=q.values.map(v=>{
+     const chosen=s.pair?.[name]===v;
+     const right=x&&v===q[name];
+     return '<label class="option"><input type="radio" required name="'+name+'" value="'+esc(v)+'" '+(chosen?'checked ':'')+(x?'disabled':'')+'><span class="'+(right?'right':'')+'">'+esc(v)+(right?' ✓':'')+'</span></label>';
+   }).join('');
+   return '<fieldset class="extreme"><legend>'+key+'</legend><div class="options">'+buttons+'</div></fieldset>';
+ }).join('');
+}
 function render(){
  const s=session,n=s.qs.length,q=s.qs[s.i],x=s.results[s.i];
  if(s.finished||!q){finish();return}
@@ -217,7 +228,7 @@ function render(){
  <div class="badges"><span class="tag">${topics[q.t]}</span><span class="tag ${q.adv?'exam':''}">${q.tier||bandName(q.adv)}${q.origin?' · Daily Quest':''}</span></div>
  <h2 class="prompt" id="prompt" tabindex="-1">${esc(q.q)}</h2>${figure(q)}${q.guide?`<div class="feedback"><b>First step</b> · ${esc(q.guide)}</div>`:''}
  <form id="form">
- ${choices?'<fieldset><legend>Choose one answer'+label+'</legend><div class="options">'+choices+'</div></fieldset>':'<label for="answer">Your answer'+label+'</label><input id="answer" required autocomplete="off" maxlength="50" placeholder="'+(q.id==='focus-prime'?'Enter prime factors, e.g. 2 x 3':'Enter a number or fraction')+'"  value="'+esc(s.draft)+'" '+(x?'disabled':'')+'>'}
+ ${q.values?pairInputs(q,s,x):choices?'<fieldset><legend>Choose one answer'+label+'</legend><div class="options">'+choices+'</div></fieldset>':'<label for="answer">Your answer'+label+'</label><input id="answer" required autocomplete="off" maxlength="50" placeholder="'+(q.id==='focus-prime'?'Enter prime factors, e.g. 2 x 3':'Enter a number or fraction')+'"  value="'+esc(s.draft)+'" '+(x?'disabled':'')+'>'}
  ${s.answers.length?'<p class="muted">Your attempts: '+s.answers.map(esc).join(' · ')+'</p>':''}
  <details ${s.working&&!x?'open':''}><summary>Working space</summary><textarea id="working" rows="3" maxlength="1500" placeholder="Try your calculations here">${esc(s.working)}</textarea></details>
  <div role="status" id="feedback">${x?feedback(q,x):s.attempt?'<div class="feedback"><b>One more try · 1 mark</b><p>'+esc(q.h)+'</p></div>':'<span class="muted">First attempt · 2 marks available</span>'}</div>
@@ -226,11 +237,15 @@ function render(){
  </form></section>${sidebar(s,q,x)}</div>`;
  $('watch').onclick=()=>{watchHidden=!watchHidden;try{localStorage.setItem('maths-watch-hidden',watchHidden?'1':'0')}catch{}tick()};
  $('working').oninput=e=>{s.working=e.target.value;save()};
- $('form').oninput=e=>{if(e.target.id==='answer'||e.target.name==='choice'){s.draft=e.target.value;save()}};
+ $('form').oninput=e=>{
+   if(q.values&&['largest','smallest'].includes(e.target.name)){
+     (s.pair??={})[e.target.name]=e.target.value;save();return;
+   }
+   if(e.target.id==='answer'||e.target.name==='choice'){s.draft=e.target.value;save()}};
  $('form').onsubmit=e=>{e.preventDefault();submit(false)};
  if(x){
    if(x.revealed)$('worked').scrollIntoView({block:'nearest'});
-   $('next').onclick=()=>{s.i++;s.attempt=0;s.answers=[];s.questionSeconds=0;s.working='';s.draft='';save();render();if($('prompt')&&$('prompt').getBoundingClientRect().top<0)$('hero').scrollIntoView()};
+   $('next').onclick=()=>{s.i++;delete s.pair;s.attempt=0;s.answers=[];s.questionSeconds=0;s.working='';s.draft='';save();render();if($('prompt')&&$('prompt').getBoundingClientRect().top<0)$('hero').scrollIntoView()};
    if(x.revealed)$('worked').querySelector('summary')?.focus({preventScroll:true});else $('next').focus({preventScroll:true});
  }else{
    $('skip').onclick=()=>submit(true);
@@ -241,12 +256,15 @@ function render(){
 }
 function submit(skip,revealed=false){
  const s=session,q=s.qs[s.i];if(s.results[s.i])return;
- const input=$('answer')?.value??$('form').querySelector(':checked')?.value??'';
+ if(!skip&&q.values&&(!s.pair?.largest||!s.pair?.smallest||s.pair.largest===s.pair.smallest)){
+   $('feedback').textContent='Pick two different values, one in each row. No attempt used.';return;
+ }
+ const input=q.values?pairText(s.pair?.largest,s.pair?.smallest):$('answer')?.value??$('form').querySelector(':checked')?.value??'';
  const v=markValue(q,input);
  if(!skip&&!Number.isFinite(v)){$('feedback').textContent=q.id==='focus-prime'?'Enter a product like 2 x 3. No attempt used.':'Enter a valid number or fraction. No attempt used.';return}
  checkpoint();const ok=!skip&&Math.abs(v-q.ans)<1e-8;
  if(!skip){s.answers.push(input);s.attempt++}
- if(!ok&&!skip&&s.attempt===1){s.draft='';save();render();$('answer')?.focus({preventScroll:true});return}
+ if(!ok&&!skip&&s.attempt===1){delete s.pair;s.draft='';save();render();$('answer')?.focus({preventScroll:true});return}
  const x={tier:q.tier,origin:q.origin,t:q.t,id:q.id,adv:!!q.adv,seconds:s.questionSeconds||0,score:ok?3-s.attempt:0,answers:s.answers.slice(),skipped:skip&&!revealed,revealed};
  s.results[s.i]=x;
  if(mode==='drill')train(s,x);
@@ -265,7 +283,7 @@ function rateBar(a){
 function breakdown(rs,prev=[]){
  const bands=['Lighter','Harder','Year 5–6','11+'].map(a=>[a,report(rs.filter(x=>(x.tier||bandName(x.adv))===a))]);
  const subjects=topics.map((t,i)=>[t,report(rs.filter(x=>x.t===i))]).filter(x=>x[1].n).sort((a,b)=>a[1].pct-b[1].pct);
- const skills=[...new Set([...Object.values(speedSkills).flat(),...paperIds.map(x=>'focus-'+x)])].map(id=>[byId.get(id).name,report(rs.filter(x=>x.id===id))]);
+ const skills=[...new Set([...Object.values(speedSkills).flat(),...p5Ids,...paperIds.map(x=>'focus-'+x)])].map(id=>[byId.get(id).name,report(rs.filter(x=>x.id===id))]);
  const list=[...bands,...subjects,...skills].filter(x=>x[1].n);
  return '<div class="stack"><h2>Where to focus</h2>'+legend()+grid(['Level / topic','First try',...(prev.length?['Change¹']:[]),'Attempts','Retry ✓','Missed','Avg. time'],...list.map(([name,a])=>{
  const before=report(prev.filter(x=>name===(x.tier||bandName(x.adv))||name===topics[x.t]||name===skill(x)));
@@ -329,7 +347,7 @@ function stats(){
  checkpoint();session=null;mode='stats';
  const xp=data.history.reduce((n,x)=>n+x.score*10,0);
  banner('stats','My progress',[['daily',streak()+' day streak'],['star',xp+' XP'],['stats','Level '+(1+Math.floor(xp/800))]]);
- const filters='<div class="row"><h2>Progress tracker</h2><div class="line">'+select('source','Practice type',[['daily','Daily quests'],['practice','Practice'],['review','Review'],['drill','All revision sets'],['mixed','Weak spots'],['speed','Speed & graphs'],['paper','Paper 36–40'],...drills.map(b=>[b.id,b.name]),['all','All activities']],historyMode)+select('band','Difficulty',drillFilter()?[['all','All questions'],['Lighter','Lighter'],['Harder','Harder']]:[['all','Both levels'],['core','Year 5–6'],['exam','11+ only']],band)+select('range','Completed sessions',[[7,'Last 7 sets'],[30,'Last 30 sets'],[0,'All sets']],windowSize)+'</div></div>';
+ const filters='<div class="row"><h2>Progress tracker</h2><div class="line">'+select('source','Practice type',[['daily','Daily quests'],['practice','Practice'],['review','Review'],['drill','All revision sets'],['mixed','Weak spots'],['speed','Speed & graphs'],['p5','Paper 10–13'],['paper','Paper 36–40'],...drills.map(b=>[b.id,b.name]),['all','All activities']],historyMode)+select('band','Difficulty',drillFilter()?[['all','All questions'],['Lighter','Lighter'],['Harder','Harder']]:[['all','Both levels'],['core','Year 5–6'],['exam','11+ only']],band)+select('range','Completed sessions',[[7,'Last 7 sets'],[30,'Last 30 sets'],[0,'All sets']],windowSize)+'</div></div>';
  const unfinished=Object.entries(data.days).filter(([,s])=>!s.finished).reverse();
  const resume=unfinished.length&&!drillFilter()?'<div class="stack"><h3>Still in progress</h3>'+unfinished.map(([d,s])=>{
    const a=report(rows(s));
@@ -432,19 +450,19 @@ function manageTemplates(){
   });
 }
 
-function groupName(id){return id==='paper'?'Paper 36–40':id==='speed'?'Speed & graphs':id==='mixed'?'Weak spots':byId.get(id)?.name||'Revision'}
+function groupName(id){return id==='p5'?'Paper 10–13':id==='paper'?'Paper 36–40':id==='speed'?'Speed & graphs':id==='mixed'?'Weak spots':byId.get(id)?.name||'Revision'}
 function drillMenu(){
  checkpoint();session=null;mode='drill';
  data.drillSessions??={};
  banner('drill','Revision',[['book',drills.length+' skills'],['star','Two levels'],['timer','5–20 questions']]);
- const groups=[['mixed','Start weak spots →'],['speed','Speed & graphs →'],['paper','Paper 36–40 →'],...drills.slice().sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
+ const groups=[['mixed','Start weak spots →'],['speed','Speed & graphs →'],['p5','Paper 10–13 →'],['paper','Paper 36–40 →'],...drills.slice().sort((a,b)=>a.t-b.t).map(s=>[s.id,s.name])];
  const cards=groups.map(([id,name])=>{
    const s=data.drillSessions[id],unfinished=s&&!s.finished;
    const history=data.history.filter(h=>h.group===id);
    const last=history.at(-1),a=report(rows(last));
-   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':id==='mixed'?'Mixed paper practice + Daily Quest corrections':id==='paper'?'Digit cards · Counting · Journey times · Prices · Teamwork':id==='speed'?'2 graphs, 1 formula and 2 word problems per 5 questions':topics[byId.get(id).t])+'</span></button>';
+   return '<button class="drillCard" data-group="'+id+'"><span class="row"><b>'+esc(name)+'</b>'+icon(id==='mixed'?'star':'drill')+'</span><span class="muted">'+(unfinished?'Resume · '+rows(s).length+'/'+s.qs.length+' answered':last?'Last set · '+pct(a.pct)+' first try · '+a.avg+'s avg':id==='mixed'?'Mixed paper practice + Daily Quest corrections':id==='p5'?'7 questions · Work backwards · Halfway · Travel · Compare values':id==='paper'?'Digit cards · Counting · Journey times · Prices · Teamwork':id==='speed'?'2 graphs, 1 formula and 2 word problems per 5 questions':topics[byId.get(id).t])+'</span></button>';
  });
- view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>In Weak spots, practise four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.shift()+cards.shift()+cards.shift()+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
+ view.innerHTML='<section class="card stack"><div class="row"><h2>Weak spots</h2><div class="line"><label for="length">New set</label>'+select('length','Questions per set',[5,10,15,20].map(n=>[n,n+' questions']),data.drillSize||10)+select('tier','Paper difficulty',[['mixed','Lighter + Harder'],['lighter','Lighter only'],['harder','Harder only']],data.tier||'mixed')+'</div></div><p>In Weak spots, practise four paper questions for every Daily Quest correction. If there are no corrections, all five are paper questions. Aim for a minute each.</p>'+cards.splice(0,4).join('')+'<div class="line"><button id="drillStats">Revision progress</button><button id="oldReview">Review mistakes only</button></div><h2>Train one skill</h2><p class="muted">Pick a card to start or resume. New settings apply to new sets only.</p><div class="drillGrid">'+cards.join('')+'</div></section>';
  $('tier').onchange=e=>{data.tier=e.target.value;save()};
  $('oldReview').onclick=()=>openQuest('review');
  $('length').onchange=e=>{data.drillSize=+e.target.value;save()};
@@ -466,7 +484,7 @@ function launchDrill(group){
  session=s;render();window.scrollTo?.(0,0);
 }
 function showDrillStats(id){historyMode=id;band='all';stats();window.scrollTo?.(0,0)}
-function drillFilter(){return historyMode==='drill'||historyMode==='mixed'||historyMode==='speed'||historyMode==='paper'||historyMode.startsWith('focus-')}
+function drillFilter(){return historyMode==='drill'||historyMode==='mixed'||historyMode==='speed'||historyMode==='paper'||historyMode==='p5'||historyMode.startsWith('focus-')}
 
 function paceNote(rs){
  const reads=rs.filter(x=>x.revealed).length;

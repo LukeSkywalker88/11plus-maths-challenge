@@ -672,10 +672,11 @@ function revisionItem(spec,light,used,seen,rotation={}){
  return best;
 }
 function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotation={}){
- const specs=group==='paper'?paperIds.map(id=>byId.get('focus-'+id)):group==='speed'?speedMix(n,weights,rotation):group==='mixed'?drills:drills.filter(b=>b.id===group);
- if(!specs.length||![5,10,15,20].includes(n))throw Error('Invalid practice selection');
+ if(group==='p5')n=7;
+ const specs=group==='p5'?p5Ids.map(id=>byId.get(id)):group==='paper'?paperIds.map(id=>byId.get('focus-'+id)):group==='speed'?speedMix(n,weights,rotation):group==='mixed'?drills:drills.filter(b=>b.id===group);
+ if(!specs.length||(group!=='p5'&&![5,10,15,20].includes(n)))throw Error('Invalid practice selection');
  const used=new Set(),pool=shuffle(specs).sort((a,b)=>(weights[b.id]||0)-(weights[a.id]||0));
- if(group==='speed'||group==='paper')pool.splice(0,pool.length,...specs);
+ if(group==='p5'||group==='speed'||group==='paper')pool.splice(0,pool.length,...specs);
  if(group==='mixed'){
    const graph=pool.findIndex(s=>speedSkills.graph.includes(s.id));
    if(graph>=4)pool.splice(2,0,pool.splice(graph,1)[0]);
@@ -688,7 +689,7 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
    }
    const light=tier==='lighter'||tier==='mixed'&&turn%2===0;
    let spec=pool[turn++%pool.length];
-   if(group==='paper'&&i<5&&!rotation?.paperSeen){
+   if((group==='p5'&&!rotation?.p5Seen)||(group==='paper'&&i<5&&!rotation?.paperSeen)){
      const original=spec;
      spec={...original,make:()=>original.make(light,true)};
    }
@@ -697,7 +698,8 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
    return q;
  });
  if(group==='paper'&&rotation)rotation.paperSeen=true;
- for(let q of shuffle(qs.filter(q=>!q.choices&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices).length)))withChoices(q);
+ if(group==='p5'&&rotation)rotation.p5Seen=true;
+ for(let q of shuffle(qs.filter(q=>!q.choices&&!q.values&&q.id!=='focus-team40'&&q.id!=='focus-prime')).slice(0,Math.max(0,Math.floor(n*.4)-qs.filter(q=>q.choices||q.values).length)))withChoices(q);
  for(let q of qs)delete q.distractors;
  return qs;
 }
@@ -1172,3 +1174,96 @@ paperTask(40,'Working together',4,'Split the job into equal parts. Add the work 
 });
 
 speedSkills.rates.push('focus-trip38');
+
+// Paper 10–13. Keep each part separate so progress points to a specific skill.
+const p5Ids=[];
+function p5Skill(t,slug,name,starter,make){
+ p5Ids.push('focus-'+slug);
+ starters[slug]=starter;
+ drill(t,slug,name,make);
+}
+p5Skill(5,'undo10','Work backwards','Start at the final number. Undo the last step first.',(light,sample)=>{
+ const a=sample?6:r(2,19),b=sample?2:r(2,light?4:9),c=sample?16:r(3,23);
+ const part=sample?6:r(3,light?12:28),end=part+c,total=part*b;
+ if(!sample&&!light&&r(0,1)){
+   return item(`A machine starts at ${total+a}. It subtracts a hidden number, divides by ${b}, then adds ${c}. The result is ${end}. What number was subtracted?`,a,
+    'Undo the addition and division to find what was left after subtracting.',`${end} − ${c} = ${part}. Then ${part} × ${b} = ${total}. The missing amount is ${total+a} − ${total} = ${a}.`);
+ }
+ const name=sample?'Angela':choose(['Elif','Jay','Amir','Beth']);
+ return item(`${name} thinks of a number, subtracts ${a}, divides the result by ${b} and adds ${c}. The answer is ${end}. What was the starting number?`,total+a,
+  'Go backwards. Undo adding by subtracting, dividing by multiplying, and subtracting by adding.',
+  `${end} − ${c} = ${part}. Then ${part} × ${b} = ${total}. Finally, ${total} + ${a} = ${total+a}.`);
+});
+p5Skill(8,'middle11','Halfway between two values','How far is it from the smaller value to the larger one?',(light,sample)=>{
+ const lo=sample?142:r(92,150),gap=sample?19:r(5,22),mid=lo+gap,hi=mid+gap;
+ if(!sample&&!light&&r(0,1))return item(`A green ribbon is ${mid} cm long. Its length is halfway between a short ribbon of ${lo} cm and a long ribbon. How long is the long ribbon?`,hi,
+  'The gap on either side of the middle is the same.',`${mid} − ${lo} = ${gap} cm. Add the same gap again. ${mid} + ${gap} = ${hi} cm.`,'cm');
+ const prompt=sample?`Teijan is ${hi} cm tall and Jonathan is ${lo} cm tall. Sanjay’s height is halfway between theirs. How tall is Sanjay?`:
+ choose([`Two plants are ${hi} cm and ${lo} cm tall. A third is halfway between their heights. How tall is it?`,`A mark is halfway between ${lo} cm and ${hi} cm on a tape measure. What reading is it at?`]);
+ return item(prompt,mid,'Find half the gap and add it to the smaller measurement.',`${hi} − ${lo} = ${2*gap} cm. Half is ${gap} cm. So ${lo} + ${gap} = ${mid} cm.`,'cm');
+});
+p5Skill(4,'scale12','Same speed, different distance','Convert the time to minutes before comparing the distances.',(light,sample)=>{
+ const vehicle=sample?'motorbike':choose(['coach','train','car','ferry']);
+ const [time,parts]=sample?[90,5]:choose(light?[[60,3],[60,4],[90,3],[120,5]]:[[75,5],[90,6],[105,7],[150,5],[135,9]]);
+ const km=sample?15:r(6,25),take=sample||light?1:r(2,parts-1),leg=time/parts;
+ const duration=sample?'one and a half hours':light?time+' minutes':Math.floor(time/60)+' h '+time%60+' min';
+ const intro=`A ${vehicle} covers ${km*parts} km in ${duration} at a steady speed. `;
+ const hint=(duration.endsWith('minutes')?'':duration+' = '+time+' minutes. ')+'At this speed, equal parts of the journey take equal times.';
+ const work=`Split ${km*parts} km into ${parts} equal stretches of ${km} km. Each takes ${time} ÷ ${parts} = ${leg} minutes.`;
+ if(!sample&&!light&&r(0,1))return item(intro+`How far does it travel in ${leg*take} minutes?`,km*take,hint,work+` In ${leg*take} minutes it covers ${take} stretches, so ${take} × ${km} = ${km*take} km.`,'km');
+ return item(intro+`How many minutes does it take to travel ${km*take} km?`,leg*take,hint,work+(take>1?` For ${take} stretches, ${take} × ${leg} = ${take*leg} minutes.`:''),'minutes');
+});
+speedSkills.rates.push('focus-scale12');
+
+const pairText=(high,low)=>`Largest ${high} · Smallest ${low}`;
+function extremes(rows,hint,sample,unit=''){
+ // Each entry has a printed label and an exact integer in the shared unit.
+ const ordered=rows.slice().sort((a,b)=>a[1]-b[1]);
+ if(ordered[0][1]===ordered[1][1]||ordered[3][1]===ordered[4][1]||new Set(rows.map(x=>x[0])).size!==5)return null;
+ const values=(sample?rows:shuffle(rows)).map(x=>x[0]);
+ const largest=ordered[4][0],smallest=ordered[0][0];
+ const working=ordered.map(([label,value])=>label+' = '+value+unit).join(', ');
+ return {...item('Pick the largest and smallest values. '+values.join('  •  '),1,hint,
+  'From smallest to largest, '+working+'.'+(new Set(rows.map(x=>x[1])).size<5?' Equal values can look different.':'')),
+  values,largest,smallest,correct:pairText(largest,smallest)};
+}
+p5Skill(2,'decimals13','Compare decimals','Add zeros on the right until the decimal places line up.',(light,sample)=>{
+ const a=r(1,12),d=r(2,8),n=1000*a+100*d;
+ const values=sample?['3.2','3.200','3.02','3.21','3.1']:[String(n/1000),(n/1000).toFixed(3),String((n-r(1,9)*(light?10:1))/1000),String((n+r(1,9)*(light?10:1))/1000),String((n-100)/1000)];
+ return extremes(values.map(x=>[x,Math.round(Number(x)*1000)]),'Make three decimal places. For example, 0.2 = 0.200, or 200 thousandths.',sample,' thousandths');
+});
+function compareFractions(values,sample){
+ const parts=values.map(label=>{
+   if(label.includes('/'))return label.split('/').map(Number);
+   const den=10**(label.split('.')[1]?.length||0);
+   return [Math.round(Number(label)*den),den];
+ });
+ const common=parts.reduce((d,[,b])=>d*b/gcd(d,b),1);
+ return extremes(values.map((label,i)=>[label,parts[i][0]*(common/parts[i][1])]),
+  `Write each value as a fraction with denominator ${common}. Multiply the top and bottom by the same amount. Then compare the tops.`,sample,'/'+common);
+}
+p5Skill(1,'fractions13','Compare fractions','Find a number that all the denominators divide into.',(light,sample)=>{
+ if(sample)return compareFractions(['1/2','2/3','7/9','1','5/9'],true);
+ const den=choose(light?[8,10,12,16]:[18,20,24,30,36]);
+ const values=shuffle(seq(den,i=>i+1)).slice(0,5).map(x=>{
+   const k=gcd(x,den);return x===den?'1':x/k+'/'+den/k;
+ });
+ return compareFractions(values,false);
+});
+p5Skill(1,'mixed13','Fractions and decimals','Write each decimal as tenths or hundredths.',(light,sample)=>{
+ if(sample){
+   const q=compareFractions(['12/25','4/7','0.5','0.12','3/5'],true);
+   q.h='Use 0.5 as a halfway mark. Convert the easy fractions to hundredths.';
+   q.s='12/25 = 48/100 = 0.48 and 3/5 = 60/100 = 0.6. Now 4/7 is more than half, but less than 3/5 because 20/35 < 21/35. So 0.12 < 0.48 < 0.5 < 4/7 < 0.6.';
+   return q;
+ }
+ const den=light?10:25,other=light?4:choose([7,8]);
+ return compareFractions([r(1,den-1)+'/'+den,r(1,other-1)+'/'+other,String(r(1,9)/10),String(r(1,99)/100),r(1,4)+'/5'],false);
+});
+p5Skill(8,'lengths13','Compare mixed lengths','Change every length to millimetres.',(light,sample)=>{
+ const [fraction,mm]=sample?['3/4',750]:choose([['1/4',250],['1/2',500],['3/4',750],['1/5',200],['2/5',400],['4/5',800]]);
+ const a=sample?700:mm-r(1,9)*(light?10:1),b=sample?755:mm+r(1,9)*(light?10:1);
+ const swap=!sample&&r(0,1),m=swap?b:a,other=swap?a:b;
+ return extremes([[fraction+' m',mm],[m/1000+' m',m],[other+' mm',other],[mm/10+' cm',mm],[mm+' mm',mm]],
+  '1 m = 1,000 mm and 1 cm = 10 mm. To convert a fraction of a metre, divide 1,000 by the bottom number, then multiply by the top.',sample,' mm');
+});

@@ -10,7 +10,13 @@ const boot=()=>{
    window:{addEventListener(){}},setInterval(){},navigator:{},console,assert
  });
  const run=src=>vm.runInContext(src,env);
- run(fs.readFileSync('questions.js','utf8'));run(fs.readFileSync('app.js','utf8'));return run;
+ run(fs.readFileSync('questions.js','utf8'));run(fs.readFileSync('app.js','utf8'));
+ run(`function enterCorrect(q){
+   if(q.values){
+     for(const name of ['largest','smallest'])$('form').oninput({target:{name,value:q[name]}});
+   }else $('answer').value=answerText(q.ans,q);
+ }`);
+ return run;
 };
 const date=new Date().toLocaleDateString('en-CA');
 const old={qs:[{id:'multiply',t:0,level:0,adv:false,q:'Calculate 24 × 15',ans:360,h:'Split',s:'24 × 15',unit:''}],results:[],attempt:1,seconds:23,questionSeconds:23,i:0,working:'24 × 10 = 240',finished:false};
@@ -53,7 +59,7 @@ run(`
  assert.equal(session.qs.filter(x=>x.origin==='Daily Quest'&&x.id==='multiply').length,2);
  for(const tier of ['Lighter','Harder'])assert.equal(session.qs.filter(x=>x.tier===tier).length,4);
  const q0=session.qs[0];session.questionSeconds=65;
- $('answer').value=answerText(q0.ans,q0);submit(false);
+ enterCorrect(q0);submit(false);
  assert.equal(session.results[0].score,2);assert(paceNote(rows(session)).includes('over 60'));
  assert.equal(session.qs[3].id,q0.id);
  assert.equal(new Set(session.qs.map(questionKey)).size,10);
@@ -64,7 +70,7 @@ run(`
 run=boot();
 run(`
  launchDrill('mixed');assert.equal(session.i,2);
- for(let i=2;i<10;i++){let q=session.qs[i];$('answer').value=answerText(q.ans,q);submit(false);$('next').onclick()}
+ for(let i=2;i<10;i++){let q=session.qs[i];enterCorrect(q);submit(false);$('next').onclick()}
  assert.equal(data.history.at(-1).score,18);
  assert.equal(dailyErrors().length,0);
  showDrillStats('mixed');band='Harder';stats();assert(view.innerHTML.includes('4 questions'));
@@ -147,3 +153,24 @@ run(`
  showDrillStats('speed');assert(view.innerHTML.includes('Choose the formula'));
 `);
 console.log('Speed menu, hints, solution guides, marks, history and tracking passed');
+run(`
+ drillMenu();assert(view.innerHTML.includes('Paper 10–13'));
+ data.tier='mixed';launchDrill('p5');assert.equal(session.qs.length,7);
+ for(let i=0;i<3;i++){enterCorrect(session.qs[i]);submit(false);$('next').onclick()}
+ $('form').oninput({target:{name:'largest',value:'3.21'}});
+ submit(false);assert.equal(session.attempt,0);
+`);
+run=boot();
+run(`
+ launchDrill('p5');assert.equal(session.i,3);assert.equal(session.pair.largest,'3.21');
+ $('form').oninput({target:{name:'smallest',value:'3.21'}});submit(false);assert.equal(session.attempt,0);
+ $('form').oninput({target:{name:'smallest',value:'3.2'}});submit(false);assert.equal(session.attempt,1);
+ enterCorrect(session.qs[3]);submit(false);assert.equal(session.results[3].score,1);$('next').onclick();
+ assert(!session.pair);$('solution').onclick();assert.equal(session.results[4].score,0);$('next').onclick();
+ for(let i=5;i<7;i++){enterCorrect(session.qs[i]);submit(false);$('next').onclick()}
+ const latest=data.history.at(-1);assert.equal(latest.score,11);assert.equal(latest.group,'p5');
+ assert(sessionHistory(latest).includes('Largest 755 mm'));
+ showDrillStats('p5');assert(view.innerHTML.includes('Compare mixed lengths'));
+ launchDrill('p5');assert(session.qs.some((q,i)=>q.q!==latest.solutions[i].q));
+`);
+console.log('Paired answers, partial draft, retry, reveal, history and new set passed');

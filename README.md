@@ -1,4 +1,4 @@
-# Maths Quest 1.7.0
+# Maths Quest 1.7.1
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -60,3 +60,7 @@ Open Revision → Paper 36–40 for digit arrangements, digit frequency, journey
 ## Long-run checks
 
 Run node tests/stress.cjs 1607 and repeat with a different numeric seed. Run node tests/storage.cjs for a simulated year of daily and revision records, archive recovery and missing batches. Run node tests/speed.cjs to verify graph answers and units.
+
+## Paper 10–13
+
+Revision → Paper 10–13 always has seven questions. The first set uses the worksheet values. Subsequent sets vary the numbers and include inverse problems. Each comparison requires both largest and smallest selections for credit. Partial selections survive reopening. All seven skills can also appear in Weak spots, and the proportional journey problem can appear in Speed & graphs. Run node tests/p5.cjs and node tests/progress.cjs for answer checks and session behaviour.
