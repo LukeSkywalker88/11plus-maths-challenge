@@ -12,7 +12,7 @@ function checks(){
      let qs=makeDrill(b.id,n,seen,'mixed',{},[],null);
      assert.equal(qs.length,n);assert.equal(new Set(qs.map(questionKey)).size,n);
      for(const q of qs){
-       assert(b.id==='mixed'||b.id===q.id);
+       assert(b.id==='mixed'||b.id===q.id||(b.id==='focus-eqStory'&&q.id==='focus-eyes22'&&qs.indexOf(q)%5===3));
        assert.equal(markValue(q,answerText(q.ans,q)),q.ans);
        if(q.choices)assert.equal(q.choices.filter(v=>markValue(q,v)===q.ans).length,1);
        if(q.t===7)assert(q.visual);

@@ -695,8 +695,17 @@ function makeDrill(group,n,seen=new Set(),tier='mixed',weights={},daily=[],rotat
      const original=spec;
      spec={...original,make:()=>original.make(light,true)};
    }
-   if(eqGroup){
-     const original=spec,form=(eqRound+i)%5;
+   const isStory=group==='focus-eqStory';
+   if(group==='focus-eyes22'||(isStory&&i%5===3)){
+     let sample=group==='focus-eyes22'?i===0:i===3;
+     spec={...byId.get('focus-eyes22'),make:()=>{
+       const next=eyePuzzle(light,sample);
+       sample=false;
+       return next;
+     }};
+   }else if(eqGroup){
+     // Four other stories per block. Rotate the omitted story on the next block.
+     const original=spec,form=(eqRound+i-(isStory?Math.floor(i/5):0))%5;
      let sample=eqRound===0&&i===1&&!light;
      spec={...original,make:()=>{
        const next=original.make(light,form,sample);
@@ -1453,3 +1462,55 @@ function equationStory(light,form=r(0,4),sample=false){
 drill(5,'eqOne','Level 1 · One unknown',singleEquation);
 drill(5,'eqTwo','Level 2 · Two unknowns',twoEquations);
 drill(10,'eqStory','Level 3 · Word problems',equationStory);
+
+// Q22 uses a total and a comparison, without a count of the creatures.
+const eyeScenes=[
+ ['monsters','aliens','eyes','In a video game'],
+ ['robots','rovers','lights','At a space station'],
+ ['dragons','griffins','wings','On a fantasy island'],
+ ['small bags','large bags','marbles','In a puzzle box'],
+ ['red chests','blue chests','coins','On a treasure hunt']
+];
+function countPairs(a,b,total){
+ const pairs=[];
+ for(let y=Math.floor((total-1)/b);y>0;y--){
+   const left=total-b*y;
+   if(left%a===0)pairs.push([left/a,y]);
+ }
+ return pairs;
+}
+const countPools=new Map();
+function countPool(light){
+ if(!countPools.has(light)){
+   const pool=[];
+   for(const [a,b] of light?[[2,3],[2,5],[3,4],[3,5]]:[[3,7],[4,7],[4,9],[5,7],[5,8],[6,7]]){
+     for(let total=12;total<=(light?45:105);total++){
+       const pairs=countPairs(a,b,total);
+       if(pairs.length<2)continue;
+       for(const moreY of [true,false]){
+         const possible=pairs.filter(([x,y])=>moreY?y>x:x>y);
+         if(possible.length===1&&Math.min(...possible[0])>=2)pool.push([a,b,total,moreY]);
+       }
+     }
+   }
+   countPools.set(light,pool);
+ }
+ return countPools.get(light);
+}
+function eyePuzzle(light,sample=false){
+ const [a,b,total,moreY]=sample?[4,7,68,true]:choose(countPool(!!light));
+ const [left,right,unit,scene]=sample?eyeScenes[0]:choose(eyeScenes);
+ const pairs=countPairs(a,b,total),[x,y]=pairs.find(([i,j])=>moreY?j>i:i>j);
+ const more=moreY?right:left,fewer=moreY?left:right;
+ const max=Math.floor((total-1)/b),rest=total-max*b;
+ const text=`${scene}, ${left} have ${a} ${unit} each and ${right} have ${b} each. There is at least one of each kind and ${total} ${unit} in total. There are more ${more} than ${fewer}. How many of each kind are there?`;
+ const hint=`Try a number of ${right}. Subtract their ${unit} from ${total}. Can you split the rest into groups of ${a}?`;
+ const steps=[
+  `Start with as many ${right} as possible. ${total} − ${max} × ${b} = ${rest}. `+(rest%a?`That leaves ${rest}, which cannot be split into whole groups of ${a}.`:`That gives ${rest/a} groups of ${a}.`),
+  `Try one fewer each time. Each step gives back ${b} ${unit}. Keep only whole groups of ${a}.`,
+  ...pairs.map(([i,j])=>`${total} − ${j} × ${b} = ${a*i}. So ${left} = ${i} and ${right} = ${j}. `+(j===y?`Keep this pair because ${Math.max(i,j)} > ${Math.min(i,j)}.`:`Cross this out. It fails the “more ${more}” clue.`)),
+  `Check both clues. ${x} × ${a} + ${y} × ${b} = ${total}, and there are more ${more} than ${fewer}.`
+ ];
+ return equationQuestion(3,5,text,[x,y],hint,steps,`Which group must be bigger? Make two columns for ${left} and ${right}.`,[left,right]);
+}
+drill(11,'eyes22','Q22 · Monsters and aliens',light=>eyePuzzle(light));

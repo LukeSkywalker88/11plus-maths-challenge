@@ -191,3 +191,4 @@ td,th{padding:9px 6px}
 .eqInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .eqInputs label{font-weight:bold}
 .eqInputs label:first-letter{text-transform:none}
+.equations [data-group="focus-eyes22"]{margin-top:12px;width:100%;background:#fff6dd;border-color:#f1d48a;color:#754500}

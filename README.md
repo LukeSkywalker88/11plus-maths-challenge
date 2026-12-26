@@ -1,4 +1,4 @@
-# Maths Quest 1.8.0
+# Maths Quest 1.8.1
 
 This package updates the existing buildless 11plus-maths-challenge PWA. Its base is commit 4f27fe095dc8bc499ce676413524139fcbe0c64e. The seven runtime files belong together at the same path on the existing origin. The web app manifest, icon and storage key remain compatible with version 1.3.0.
 
@@ -70,3 +70,7 @@ Revision → Paper 10–13 always has seven questions. The first set uses the wo
 Open Revision → Solve equations. Each level supports sets of 5, 10, 15 or 20. Choose Lighter for a first step, Harder for independent work or the mixed setting for both. Level 1 covers one unknown, Level 2 requires both values in simultaneous equations, and Level 3 turns everyday situations into equations. Enter whole numbers in paired fields and use pence where indicated. Both values must be correct in one attempt. The first mixed set at each level uses a worksheet example as question two. Each block of five rotates through five problem structures. The three levels also feed into Weak spots. Daily Quest keeps its existing topic mix.
 
 Run node tests/equations.cjs for substitution, uniqueness, word problem and variation checks. Run node tests/progress.cjs for partial drafts, scoring, history and reloads.
+
+## Q22 · Monsters and aliens
+
+In Revision → Solve equations, open Q22 for a dedicated set. The fourth question of each new five-question block in Level 3 also uses this skill. The first encounter in either group uses 68 eyes unless already in recent practice. Later versions vary the setting, counts and direction of the comparison. There is at least one of each kind. The total alone permits multiple positive whole-number pairs and the comparison selects exactly one. Run node tests/equations.cjs to check every combination.

@@ -203,3 +203,10 @@ run(`
  launchDrill('focus-eqOne');assert.equal(session.qs[1].ans,18);
 `);
 console.log('Equation level controls, two inputs, partial draft, marks, solutions and history passed');
+
+run(`
+ drillMenu();assert.equal(view.innerHTML.split('data-group="focus-eyes22"').length,2);
+ launchDrill('focus-eqStory');assert.equal(session.qs[3].correct,'monsters = 3 · aliens = 8');
+ launchDrill('focus-eyes22');assert.equal(session.qs[0].id,'focus-eyes22');
+ enterCorrect(session.qs[0]);submit(false);assert.equal(session.results[0].score,2);
+`);

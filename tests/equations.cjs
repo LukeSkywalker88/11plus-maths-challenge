@@ -46,6 +46,18 @@ function verify(){
       case 2:assert.equal(a,x+y);assert.equal(b,c*x+d*y);assert.notEqual(c,d);break;
       case 3:assert.equal(x-y,a);assert.equal(c??b,x+y+(c?2*b:0));break;
       case 4:if(q.fields){assert.equal(a+b*x,y);assert.equal(y+c*x,d)}else assert.equal(a*x+b,c);break;
+      case 5:{
+       const [left,right]=q.fields;
+       const moreRight=q.q.includes('more '+right+' than '+left);
+       assert(moreRight||q.q.includes('more '+left+' than '+right));
+       const fits=[];
+       for(let i=1;i*a<c;i++)for(let j=1;j*b<c;j++){
+         if(a*i+b*j===c)fits.push([i,j]);
+       }
+       assert(fits.length>=2);
+       assert.deepEqual(fits.filter(([i,j])=>moreRight?j>i:i>j),[[x,y]]);
+       break;
+      }
       default:assert.fail('Unknown word problem');
      }
    }
@@ -63,5 +75,20 @@ function verify(){
    }
  }
  assert.deepEqual(equationIds.map(id=>answers(makeDrill(id,5)[1])),[[18],[150,45],[90,60]]);
+ for(const light of [true,false]){
+   for(const [a,b,c,more] of countPool(light)){
+     const all=[];
+     for(let i=1;i*a<c;i++)for(let j=1;j*b<c;j++)if(a*i+b*j===c)all.push([i,j]);
+     assert(all.length>=2);
+     assert.equal(all.filter(([i,j])=>more?j>i:i>j).length,1);
+   }
+   console.log(light?'Lighter':'Harder',countPool(light).length,'Q22 number combinations');
+ }
+ const seenQ22=new Set();
+ const group=makeDrill('focus-eyes22',20,seenQ22);
+ assert.equal(group[0].correct,'monsters = 3 · aliens = 8');
+ assert.equal(new Set(group.map(questionKey)).size,20);
+ assert.equal(makeDrill('focus-eqStory',5)[3].correct,group[0].correct);
+ assert(makeDrill('focus-eyes22',20,seenQ22).every(q=>q.q!==group[0].q));
  console.log({count,systems,stories});
 }
